@@ -1,0 +1,45 @@
+{
+  "name": "bili-audio-player",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node ./node_modules/vite/bin/vite.js",
+    "build": "node ./node_modules/vite/bin/vite.js build",
+    "preview": "node ./node_modules/vite/bin/vite.js preview",
+    "install:server": "npm --prefix server install",
+    "dev:server": "npm --prefix server run dev",
+    "start": "node server/server.js",
+    "start:server": "node server/server.js",
+    "check:encoding": "node ./scripts/check-encoding.js",
+    "verify": "node ./scripts/check-encoding.js && npm run build",
+    "postinstall": "npm run install:server"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.2.0",
+    "@iconify/vue": "^5.0.0",
+    "@soundtouchjs/audio-worklet": "^1.0.10",
+    "axios": "^1.13.6",
+    "opencc-js": "^1.0.5",
+    "pinia": "^3.0.4",
+    "qrcode.vue": "^3.8.0",
+    "vue": "^3.5.30",
+    "vue-router": "^5.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.3.0",
+    "@capacitor/core": "^8.3.0",
+    "@iconify-json/mdi": "^1.2.3",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "@vitejs/plugin-vue": "^6.0.5",
+    "less": "^4.6.4",
+    "typescript": "^6.0.2",
+    "unplugin-auto-import": "^21.0.0",
+    "unplugin-icons": "^23.0.1",
+    "unplugin-vue-components": "^32.0.0",
+    "vite": "^8.0.0"
+  }
+}
