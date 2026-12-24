@@ -11,7 +11,7 @@ const { PWA_GUIDE_TIPS, PWA_IOS_STEPS, PWA_ANDROID_STEPS } = await loadSrcModule
 )
 
 test('iOS 与 Android 教程都包含完整步骤与示意图标识', () => {
-  assert.ok(PWA_IOS_STEPS.length >= 4)
+  assert.ok(PWA_IOS_STEPS.length >= 3)
   assert.ok(PWA_ANDROID_STEPS.length >= 4)
   for (const step of [...PWA_IOS_STEPS, ...PWA_ANDROID_STEPS]) {
     assert.ok(step.key, 'step.key 必填')

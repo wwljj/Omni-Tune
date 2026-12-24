@@ -143,27 +143,6 @@
                     <text x="60" y="108" class="art-caption">分享菜单 · 向上滑动找到</text>
                   </svg>
 
-                  <!-- iOS 确认添加 -->
-                  <svg v-else-if="step.illustration === 'ios-confirm'" viewBox="0 0 260 118">
-                    <rect x="34" y="6" width="192" height="106" rx="16" class="art-phone" />
-                    <rect x="46" y="16" width="168" height="88" rx="12" class="art-sheet" />
-                    <rect
-                      x="164"
-                      y="22"
-                      width="50"
-                      height="20"
-                      rx="10"
-                      class="art-highlight"
-                      stroke-dasharray="4 3"
-                    />
-                    <text x="189" y="36" text-anchor="middle" class="art-caption strong">添加</text>
-                    <rect x="60" y="36" width="22" height="22" rx="6" class="art-icon" />
-                    <text x="92" y="50" class="art-caption">添加到主屏幕</text>
-                    <rect x="60" y="66" width="128" height="8" rx="4" class="art-bar" />
-                    <rect x="60" y="80" width="100" height="8" rx="4" class="art-bar dim" />
-                    <text x="60" y="108" class="art-caption">右上角「添加」</text>
-                  </svg>
-
                   <!-- Android Chrome -->
                   <svg v-else-if="step.illustration === 'android-chrome'" viewBox="0 0 260 118">
                     <rect x="30" y="6" width="200" height="106" rx="12" class="art-phone" />

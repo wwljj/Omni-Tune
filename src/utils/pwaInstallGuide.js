@@ -34,18 +34,6 @@ export const PWA_IOS_STEPS = [
     screenshot: '/guide/ios-add-home.png',
     screenshotAlt: '分享菜单，红色箭头指向「添加到主屏幕」',
   },
-  {
-    key: 'ios-confirm',
-    title: '点右上角「添加」',
-    description: '确认名称为「Omni-Tune」后，点右上角的「添加」即可。',
-    illustration: 'ios-confirm',
-  },
-  {
-    key: 'ios-done',
-    title: '回到桌面打开 Omni-Tune',
-    description: '桌面会出现一个 Omni-Tune 图标，点开即是全屏独立应用，不再显示地址栏。',
-    illustration: 'done',
-  },
 ]
 
 export const PWA_ANDROID_STEPS = [
