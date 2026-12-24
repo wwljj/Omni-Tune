@@ -4,7 +4,7 @@ export function toast(message, type = 'info', duration = 3000) {
       message,
       type,
       duration,
-    }
+    },
   })
   window.dispatchEvent(event)
 }

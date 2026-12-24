@@ -1,12 +1,9 @@
-import bilibiliApi from './bilibili';
-import playbackCacheApi from './playbackCache';
+import bilibiliApi from './bilibili'
+import playbackCacheApi from './playbackCache'
 
-export {
-  bilibiliApi,
-  playbackCacheApi
-};
+export { bilibiliApi, playbackCacheApi }
 
 export default {
   bilibili: bilibiliApi,
-  playbackCache: playbackCacheApi
-};
+  playbackCache: playbackCacheApi,
+}

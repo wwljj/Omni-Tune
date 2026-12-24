@@ -1,87 +1,91 @@
 <template>
   <div class="my-favorites">
-    <div class="favorites-header">
-      <div class="top-actions">
-        <button class="play-all-btn"
-                @click="playAll"
-                v-if="favorites.length > 0">
-          播放全部
-        </button>
-        <button class="clear-btn"
-                @click="clearFavorites"
-                v-if="favorites.length > 0">
-          清空列表
-        </button>
-      </div>
-    </div>
-    <div v-if="favorites.length > 0"
-         class="favorites-content">
+    <PlaybackToolbar
+      v-if="favorites.length > 0"
+      :model-value="sortMode"
+      :track-count="favorites.length"
+      @update:model-value="handleSortModeChange"
+      @play-all="playAll"
+      @shuffle="handleShufflePlay"
+    >
+      <span class="favorites-summary">共 {{ favorites.length }} 首</span>
+      <button class="toolbar-chip" type="button" @click="clearFavorites">
+        <Icon icon="mdi:delete-outline" width="16" height="16" />
+        <span>清空列表</span>
+      </button>
+    </PlaybackToolbar>
+
+    <div v-if="favorites.length > 0" class="favorites-content">
       <div class="list-header">
         <div class="header-song">歌曲</div>
         <div class="header-artist">作者</div>
         <div class="header-actions">操作</div>
       </div>
-      <div class="favorites-list"
-           ref="favoritesListRef"
-           @mousemove="handleContainerMouseMove"
-           @mouseup="handleContainerMouseUp"
-           @mouseleave="handleContainerMouseUp"
-           @touchmove="handleContainerTouchMove"
-           @touchend="handleContainerMouseUp">
-        <div class="favorite-item"
-             v-for="(item, index) in favorites"
-             :key="item.id"
-             :class="{ 'active': audioStore.currentAudio?.id === item.id, 'sort-dragging': dragSortIndex === index, 'sort-over': overSortIndex === index && dragSortIndex !== null }"
-             @mousedown="handleDragSortMouseDown(index, $event)"
-             @touchstart="handleDragSortMouseDown(index, $event)"
-             @click="!hasTriggeredDrag && playTrack(item)">
+      <div
+        class="favorites-list"
+        ref="favoritesListRef"
+        @mousemove="handleContainerMouseMove"
+        @mouseup="handleContainerMouseUp"
+        @mouseleave="handleContainerMouseUp"
+        @touchmove="handleContainerTouchMove"
+        @touchend="handleContainerMouseUp"
+      >
+        <div
+          class="favorite-item"
+          v-for="(item, index) in sortedFavorites"
+          :key="item.id"
+          :class="{
+            active: audioStore.currentAudio?.id === item.id,
+            'sort-dragging': dragSortIndex === index,
+            'sort-over': overSortIndex === index && dragSortIndex !== null,
+          }"
+          @mousedown="handleDragSortMouseDown(index, $event)"
+          @touchstart="handleDragSortMouseDown(index, $event)"
+          @click="!hasTriggeredDrag && playTrack(item)"
+        >
           <div class="favorite-track-info">
-            <HighlightedText class="favorite-track-title"
-                             :title="item.title"
-                             :text="item.title"
-                             :keyword="searchKeyword" />
+            <HighlightedText
+              class="favorite-track-title"
+              :title="item.title"
+              :text="item.title"
+              :keyword="searchKeyword"
+            />
           </div>
           <div class="favorite-artist-info">
-            <div class="favorite-track-artist"
-                 :title="item.artist">{{ item.artist }}</div>
+            <div class="favorite-track-artist" :title="item.artist">{{ item.artist }}</div>
           </div>
           <div class="favorite-actions">
-            <button class="action-btn heart-btn active"
-                    @click.stop="removeFavorite(item.id)"
-                    title="取消收藏">
-              <Icon icon="mdi:heart"
-                    width="18"
-                    height="18" />
+            <button
+              class="action-btn heart-btn active"
+              @click.stop="removeFavorite(item.id)"
+              title="取消收藏"
+              aria-label="取消收藏"
+            >
+              <Icon icon="mdi:heart" width="18" height="18" />
             </button>
-            <TrackActionMenu :items="favoriteMenuItems"
-                             @select="(action) => handleMenuSelect(item, action)" />
+            <TrackActionMenu
+              :items="favoriteMenuItems"
+              @select="(action) => handleMenuSelect(item, action)"
+            />
           </div>
         </div>
       </div>
     </div>
 
-    <div class="empty-favorites"
-         v-else>
-      <Icon icon="mdi:heart"
-            width="48"
-            height="48"
-            class="empty-icon" />
+    <div class="empty-favorites" v-else>
+      <Icon icon="mdi:heart" width="56" height="56" class="empty-icon" />
       <p>暂无收藏</p>
+      <p class="hint">在歌曲列表点击 收藏 即可添加到这里</p>
     </div>
 
     <Teleport to="body">
-      <div v-if="showClearConfirm"
-           class="confirm-modal-overlay"
-           @click="cancelClearFavorites">
-        <div class="confirm-modal"
-             @click.stop>
+      <div v-if="showClearConfirm" class="confirm-modal-overlay" @click="cancelClearFavorites">
+        <div class="confirm-modal" @click.stop>
           <div class="confirm-modal-title">确认清空</div>
           <div class="confirm-modal-content">确定要清空所有收藏吗？此操作不可撤销。</div>
           <div class="confirm-modal-actions">
-            <button class="confirm-btn cancel"
-                    @click="cancelClearFavorites">取消</button>
-            <button class="confirm-btn confirm"
-                    @click="confirmClearFavorites">确定清空</button>
+            <button class="confirm-btn cancel" @click="cancelClearFavorites">取消</button>
+            <button class="confirm-btn confirm" @click="confirmClearFavorites">确定清空</button>
           </div>
         </div>
       </div>
@@ -90,154 +94,64 @@
 </template>
 
 <script setup>
-import { computed, inject, ref, Teleport } from 'vue'
+import { computed, ref } from 'vue'
 import { useAudioStore } from '../stores/audio'
-import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue/offline'
 import HighlightedText from './HighlightedText.vue'
 import TrackActionMenu from './TrackActionMenu.vue'
+import PlaybackToolbar from './PlaybackToolbar.vue'
 import { useSearchHighlight } from '../composables/useSearchHighlight'
 import { useTrackActions } from '../composables/useTrackActions'
 import { toastSuccess, toastWarning } from '../utils/toast'
 import { copyTextToClipboard } from '../utils/clipboard'
 import userDataApi from '../api/userData'
-import {
-  FAVORITES_STORAGE_KEY,
-  writeScopedStorageItem,
-} from '../utils/syncData'
+import { FAVORITES_STORAGE_KEY, writeScopedStorageItem } from '../utils/syncData'
 import { hasStoredUserInfo } from '../utils/userInfoStorage'
+import { shuffleTracks, sortTracks } from '../utils/trackSort'
+import { useDragSort } from '../composables/useDragSort'
+import { usePlaybackSortOrder } from '../composables/usePlaybackSortOrder'
 
 const audioStore = useAudioStore()
 const { searchKeyword } = useSearchHighlight()
-const scrollContainer = ref(null)
-const isDragging = ref(false)
-const startY = ref(0)
-const startX = ref(0)
-const scrollTop = ref(0)
 const favoritesListRef = ref(null)
-const longPressTimer = ref(null)
-const isDragSortMode = ref(false)
-const dragSortIndex = ref(null)
-const overSortIndex = ref(null)
-const hasTriggeredDrag = ref(false)
 const showClearConfirm = ref(false)
-const isCoarsePointer =
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(pointer: coarse)').matches
-const DRAG_THRESHOLD = isCoarsePointer ? 18 : 10
-const LONG_PRESS_DELAY_MS = isCoarsePointer ? 650 : 500
 
-const isInteractiveDragTarget = (event) => {
-  const target = event?.target
-  return (
-    typeof Element !== 'undefined' &&
-    target instanceof Element &&
-    Boolean(
-      target.closest(
-        'button, a, input, textarea, select, label, [data-no-drag-sort], .favorite-actions'
-      )
-    )
-  )
-}
-
-const startLongPressTimer = (index) => {
-  isDragSortMode.value = false
-  longPressTimer.value = setTimeout(() => {
-    isDragSortMode.value = true
-    dragSortIndex.value = index
-    document.body.style.cursor = 'grabbing'
-  }, LONG_PRESS_DELAY_MS)
-}
-
-const clearLongPressTimer = () => {
-  if (longPressTimer.value) {
-    clearTimeout(longPressTimer.value)
-    longPressTimer.value = null
-  }
-}
-
-const handleDragSortMouseDown = (index, event) => {
-  if (isDragSortMode.value || isInteractiveDragTarget(event)) return
-  hasTriggeredDrag.value = false
-  const clientY = event.touches ? event.touches[0].clientY : event.clientY
-  const clientX = event.touches ? event.touches[0].clientX : event.clientX
-  startY.value = clientY
-  startX.value = clientX
-  scrollTop.value = favoritesListRef.value?.scrollTop || 0
-  isDragging.value = true
-  startLongPressTimer(index)
-}
-
-const handleContainerMouseMove = (event) => {
-  if (!isDragging.value) return
-  const clientY = event.touches ? event.touches[0].clientY : event.clientY
-  const clientX = event.touches ? event.touches[0].clientX : event.clientX
-  const deltaY = Math.abs(clientY - startY.value)
-  const deltaX = Math.abs(clientX - startX.value)
-
-  if (deltaY > DRAG_THRESHOLD && deltaY > deltaX) {
-    clearLongPressTimer()
-    hasTriggeredDrag.value = true
-  }
-
-  if (isDragSortMode.value && dragSortIndex.value !== null) {
-    event.preventDefault()
-    event.stopPropagation()
-
-    const items =
-      favoritesListRef.value?.querySelectorAll('.favorite-item') || []
-    let found = false
-    items.forEach((item, index) => {
-      const rect = item.getBoundingClientRect()
-      if (clientY >= rect.top && clientY <= rect.bottom) {
-        overSortIndex.value = index
-        found = true
-      }
-    })
-    if (!found) {
-      overSortIndex.value = null
-    }
-  }
-}
-
-const handleContainerTouchMove = (event) => {
-  handleContainerMouseMove(event)
-}
-
-const handleContainerMouseUp = () => {
-  clearLongPressTimer()
-  isDragging.value = false
-
-  if (
-    isDragSortMode.value &&
-    dragSortIndex.value !== null &&
-    overSortIndex.value !== null &&
-    dragSortIndex.value !== overSortIndex.value
-  ) {
+const {
+  handleDragSortMouseDown,
+  handleContainerMouseMove,
+  handleContainerTouchMove,
+  handleContainerMouseUp,
+  dragSortIndex,
+  overSortIndex,
+  hasTriggeredDrag,
+} = useDragSort({
+  containerRef: favoritesListRef,
+  itemSelector: '.favorite-item',
+  interactiveSelector:
+    'button, a, input, textarea, select, label, [data-no-drag-sort], .favorite-actions',
+  canStart: () => sortMode.value === 'default',
+  setCursor: true,
+  onDrop: (fromIndex, toIndex) => {
     const newFavorites = [...favorites.value]
-    const [removed] = newFavorites.splice(dragSortIndex.value, 1)
-    newFavorites.splice(overSortIndex.value, 0, removed)
+    const [removed] = newFavorites.splice(fromIndex, 1)
+    newFavorites.splice(toIndex, 0, removed)
     audioStore.favorites = newFavorites
     writeScopedStorageItem(FAVORITES_STORAGE_KEY, newFavorites)
 
     if (hasStoredUserInfo()) {
       void userDataApi.updateFavorites(newFavorites).catch(() => undefined)
     }
-  }
-
-  setTimeout(() => {
-    isDragSortMode.value = false
-    dragSortIndex.value = null
-    overSortIndex.value = null
-    document.body.style.cursor = ''
-  }, 100)
-}
+  },
+})
 
 const favorites = computed(() => audioStore.favorites)
-
-const isFavorite = (id) => {
-  return favorites.value.some((t) => t.id === id)
-}
+const sortMode = ref('default')
+const sortedFavorites = computed(() => sortTracks(favorites.value, sortMode.value))
+const { handleSortModeChange } = usePlaybackSortOrder(
+  sortMode,
+  (mode) => sortTracks(favorites.value, mode),
+  audioStore
+)
 
 const removeFavorite = (id) => {
   audioStore.removeFromFavorites(id)
@@ -257,23 +171,27 @@ const confirmClearFavorites = () => {
 }
 
 const playTrack = async (track) => {
-  audioStore.setPlaylist(favorites.value)
+  audioStore.setPlaylist(sortedFavorites.value)
   await audioStore.playAudio(track)
 }
 
 const playAll = () => {
-  if (favorites.value.length > 0) {
-    audioStore.setPlaylist(favorites.value)
-  audioStore.playAudio(favorites.value[0])
+  if (sortedFavorites.value.length > 0) {
+    audioStore.setPlaylist(sortedFavorites.value)
+    audioStore.playAudio(sortedFavorites.value[0])
   }
 }
 
-const {
-  toggleFavorite: toggleTrackFavorite,
-  addToQueue,
-  addToQueueNext,
-  addToPlaylist,
-} = useTrackActions({
+const handleShufflePlay = () => {
+  const list = shuffleTracks(sortedFavorites.value)
+  if (!list.length) {
+    return
+  }
+  audioStore.setPlaylist(list)
+  audioStore.playAudio(list[0])
+}
+
+const { addToQueue, addToQueueNext, addToPlaylist } = useTrackActions({
   onSuccess: (message) => {
     // Handle success
   },
@@ -322,42 +240,12 @@ const handleMenuSelect = async (track, action) => {
   overflow: hidden;
 }
 
-.favorites-header {
-  display: flex;
-  justify-content: flex-end;
-  padding-bottom: 16px;
-  flex-shrink: 0;
-}
-
-.favorites-title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--text-primary);
-  display: flex;
+.favorites-summary {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-}
-
-.top-actions {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-shrink: 0;
-  white-space: nowrap;
-  justify-content: flex-end;
-}
-
-.play-all-btn,
-.clear-btn {
-  padding: 6px 16px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: all 0.2s;
+  margin-right: 4px;
   font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .favorites-content {
@@ -444,7 +332,7 @@ const handleMenuSelect = async (track, action) => {
   z-index: 100;
   cursor: grabbing !important;
   pointer-events: none;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-3);
 }
 
 .favorite-item.sort-over {
@@ -534,15 +422,6 @@ const handleMenuSelect = async (track, action) => {
 }
 
 @media (max-width: 768px) {
-  .favorites-header {
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .favorites-title {
-    font-size: 20px;
-  }
-
   .favorite-track-title {
     font-size: 13px;
   }
@@ -572,7 +451,7 @@ const handleMenuSelect = async (track, action) => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: var(--overlay-backdrop);
   backdrop-filter: blur(10px);
   display: flex;
   align-items: center;

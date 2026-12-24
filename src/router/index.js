@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { isMobileDevice } from '../config/api'
 
 const routes = [
   {
@@ -12,28 +11,11 @@ const routes = [
     name: 'Settings',
     component: () => import('../views/Settings.vue'),
   },
-  {
-    path: '/karaoke',
-    name: 'Karaoke',
-    component: () => import('../views/Karaoke.vue'),
-    beforeEnter: () => {
-      if (typeof window !== 'undefined' && isMobileDevice()) {
-        return {
-          name: 'Home',
-          query: {
-            karaokeBlocked: 'mobile',
-          },
-        }
-      }
-
-      return true
-    },
-  },
-];
+]
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
-});
+  routes,
+})
 
-export default router;
+export default router

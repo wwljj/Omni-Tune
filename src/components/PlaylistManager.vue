@@ -1,81 +1,86 @@
 <template>
   <div class="playlist-manager">
     <div class="playlist-header">
-      <button class="create-btn"
-              @click="showCreateModal = true">
-        新建歌单
-      </button>
+      <div class="playlist-header-title">
+        <h3>我的歌单</h3>
+        <span class="playlist-header-count">共 {{ playlists.length }} 个</span>
+      </div>
+      <div class="playlist-header-actions">
+        <button class="toolbar-chip" type="button" @click="openImportPlaylistModal">
+          <Icon icon="mdi:import" width="16" height="16" />
+          <span>导入歌单</span>
+        </button>
+        <button class="toolbar-btn primary" type="button" @click="showCreateModal = true">
+          <Icon icon="mdi:playlist-plus" width="16" height="16" />
+          <span>新建歌单</span>
+        </button>
+      </div>
     </div>
 
-    <div class="playlist-content"
-         ref="playlistScrollContainer"
-         @mousedown="startDragPlaylist"
-         @mousemove="onDragPlaylist"
-         @mouseup="endDragPlaylist"
-         @mouseleave="endDragPlaylist"
-         @touchstart="startDragPlaylist"
-         @touchmove="onDragPlaylist"
-         @touchend="endDragPlaylist">
-      <div v-if="playlists.length === 0"
-           class="empty-state">
-        <Icon icon="mdi:playlist-music"
-              width="64"
-              height="64"
-              class="empty-icon" />
+    <div class="playlist-content" ref="playlistScrollContainer">
+      <div v-if="playlists.length === 0" class="empty-state">
+        <Icon icon="mdi:playlist-music" width="64" height="64" class="empty-icon" />
         <p>暂无歌单</p>
-        <p class="hint">点击上方"新建歌单"创建你的第一个歌单</p>
+        <p class="hint">点击上方「新建歌单」创建你的第一个歌单</p>
       </div>
 
-      <div v-else
-           class="playlist-list">
-        <TransitionGroup name="playlist"
-                         tag="div"
-                         class="playlist-list-inner">
-          <div v-for="(playlist, index) in playlists"
-               :key="playlist.id || playlist._id"
-               class="playlist-item"
-               :class="{ 'dragging': draggingId === (playlist.id || playlist._id) }"
-               :style="getDragStyle(playlist.id || playlist._id, index)"
-               @click="openPlaylist(playlist)">
-            <div class="drag-handle"
-                 @mousedown="handleMouseDown($event, index, playlist.id || playlist._id)"
-                 @touchstart="handleTouchStart($event, index, playlist.id || playlist._id)"
-                 @click.stop
-                 title="拖拽排序">
-              <Icon icon="mdi:drag-vertical"
-                    width="20"
-                    height="20" />
+      <div v-else class="playlist-list">
+        <TransitionGroup
+          name="playlist"
+          tag="div"
+          class="playlist-list-inner"
+          :class="{ 'is-reordering': draggingPlaylistId !== null }"
+        >
+          <div
+            v-for="(playlist, index) in playlists"
+            :key="playlist.id || playlist._id"
+            class="playlist-item"
+            :class="{ dragging: draggingPlaylistId === (playlist.id || playlist._id) }"
+            :style="getPlaylistItemStyle(playlist, index)"
+            @click="handlePlaylistItemClick(playlist)"
+          >
+            <div
+              class="drag-handle"
+              @pointerdown="handlePlaylistDragStart($event, index, playlist.id || playlist._id)"
+              @click.stop
+              title="拖拽排序"
+            >
+              <Icon icon="mdi:drag-vertical" width="20" height="20" />
             </div>
             <div class="playlist-cover">
-              <img v-if="playlist.cover || (playlist.tracks && playlist.tracks.length > 0)"
-                   :src="getProxyUrl(playlist.cover || (playlist.tracks[0] && playlist.tracks[0].cover))"
-                   :alt="playlist.name"
-                   class="cover-image"
-                   loading="lazy"
-                   referrerpolicy="no-referrer" />
-              <Icon v-else
-                    icon="mdi:music-note"
-                    width="24"
-                    height="24" />
+              <img
+                v-if="playlist.cover || (playlist.tracks && playlist.tracks.length > 0)"
+                :src="
+                  getProxyUrl(playlist.cover || (playlist.tracks[0] && playlist.tracks[0].cover))
+                "
+                :alt="playlist.name"
+                class="cover-image"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                decoding="async"
+              />
+              <Icon v-else icon="mdi:music-note" width="24" height="24" />
             </div>
             <div class="playlist-info">
               <h4 class="playlist-name">{{ playlist.name }}</h4>
               <p class="playlist-count">{{ playlist.tracks.length }} 首</p>
             </div>
             <div class="playlist-actions">
-              <button class="action-btn"
-                      @click.stop="editPlaylist(playlist)"
-                      title="编辑">
-                <Icon icon="mdi:pencil"
-                      width="18"
-                      height="18" />
+              <button
+                class="action-btn"
+                @click.stop="openEditPlaylistModal(playlist)"
+                title="编辑"
+                aria-label="编辑"
+              >
+                <Icon icon="mdi:pencil" width="18" height="18" />
               </button>
-              <button class="action-btn delete"
-                      @click.stop="deletePlaylist(playlist.id || playlist._id)"
-                      title="删除">
-                <Icon icon="mdi:delete"
-                      width="18"
-                      height="18" />
+              <button
+                class="action-btn delete"
+                @click.stop="deletePlaylist(playlist.id || playlist._id)"
+                title="删除"
+                aria-label="删除"
+              >
+                <Icon icon="mdi:delete" width="18" height="18" />
               </button>
             </div>
           </div>
@@ -83,246 +88,422 @@
       </div>
     </div>
 
-    <div v-if="currentPlaylist"
-          class="playlist-detail"
-          ref="detailScrollContainer">
+    <div v-if="currentPlaylist" class="playlist-detail" ref="detailScrollContainer">
       <div class="detail-header">
-        <button class="back-btn"
-                @click="currentPlaylist = null">
-          <Icon icon="mdi:arrow-left"
-                width="20"
-                height="20" />
-          返回
-        </button>
-        <div class="detail-cover">
-          <img v-if="currentPlaylist.cover || (currentPlaylist.tracks && currentPlaylist.tracks.length > 0)"
-               :src="getProxyUrl(currentPlaylist.cover || (currentPlaylist.tracks[0] && currentPlaylist.tracks[0].cover))"
-               :alt="currentPlaylist.name"
-               class="detail-cover-image"
-               loading="lazy"
-               referrerpolicy="no-referrer" />
-          <Icon v-else
-                icon="mdi:music-note"
-                width="64"
-                height="64" />
+        <div class="detail-header-bar">
+          <button class="back-btn" @click="currentPlaylist = null" aria-label="返回歌单列表">
+            <Icon icon="mdi:arrow-left" width="20" height="20" />
+            <span>返回</span>
+          </button>
         </div>
-        <div class="detail-info">
-          <h3>{{ currentPlaylist.name }}</h3>
-          <p>{{ currentPlaylist.tracks.length }} 首歌曲</p>
+
+        <div class="detail-hero">
+          <div class="detail-cover">
+            <img
+              v-if="
+                currentPlaylist.cover ||
+                (currentPlaylist.tracks && currentPlaylist.tracks.length > 0)
+              "
+              :src="
+                getProxyUrl(
+                  currentPlaylist.cover ||
+                    (currentPlaylist.tracks[0] && currentPlaylist.tracks[0].cover)
+                )
+              "
+              :alt="currentPlaylist.name"
+              class="detail-cover-image"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              decoding="async"
+            />
+            <Icon v-else icon="mdi:music-note" width="56" height="56" />
+          </div>
+          <div class="detail-info">
+            <h3>{{ currentPlaylist.name }}</h3>
+            <p class="detail-meta">
+              {{ currentPlaylist.tracks.length }} 首歌曲
+              <span v-if="playlistDurationText"> · {{ playlistDurationText }}</span>
+            </p>
+            <p v-if="currentPlaylist.description" class="detail-description">
+              {{ currentPlaylist.description }}
+            </p>
+          </div>
         </div>
       </div>
 
-      <div class="detail-actions">
-        <button class="detail-action-btn"
-                @click="playAll">
-          播放全部
-        </button>
-        <button class="detail-action-btn"
-                @click="toggleSelectMode"
-                v-if="currentPlaylist.tracks.length > 0">
-          {{ isSelectMode ? '取消选择' : '批量选择' }}
-        </button>
+      <div class="detail-toolbar">
+        <div class="detail-toolbar-primary">
+          <button
+            class="toolbar-btn primary"
+            type="button"
+            :disabled="currentPlaylist.tracks.length === 0"
+            @click="playAll"
+          >
+            <Icon icon="mdi:play" width="18" height="18" />
+            <span>播放全部</span>
+          </button>
+          <button
+            class="toolbar-btn"
+            type="button"
+            :disabled="currentPlaylist.tracks.length === 0"
+            @click="handleShufflePlay"
+          >
+            <Icon icon="mdi:shuffle" width="18" height="18" />
+            <span>随机播放</span>
+          </button>
+          <label class="detail-sort">
+            <span class="detail-sort-label">排序</span>
+            <select
+              :value="sortMode"
+              aria-label="列表排序"
+              @change="handleSortModeChange($event.target.value)"
+            >
+              <option v-for="option in trackSortOptions" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+        </div>
+
+        <div class="detail-toolbar-secondary">
+          <button class="detail-chip" type="button" @click="openEditPlaylistModal(currentPlaylist)">
+            <Icon icon="mdi:pencil" width="16" height="16" />
+            <span>编辑歌单</span>
+          </button>
+          <button
+            v-if="currentPlaylist.tracks.length > 0"
+            class="detail-chip"
+            type="button"
+            @click="shareCurrentPlaylist"
+          >
+            <Icon icon="mdi:share-variant" width="16" height="16" />
+            <span>分享歌单</span>
+          </button>
+          <button
+            v-if="currentPlaylist.tracks.length > 0"
+            class="detail-chip"
+            :class="{ active: isSelectMode }"
+            type="button"
+            @click="toggleSelectMode"
+          >
+            <Icon
+              :icon="isSelectMode ? 'mdi:close' : 'mdi:checkbox-multiple-marked-outline'"
+              width="16"
+              height="16"
+            />
+            <span>{{ isSelectMode ? '取消选择' : '批量选择' }}</span>
+          </button>
+        </div>
       </div>
 
       <transition name="fade">
-        <div v-if="isSelectMode"
-             class="batch-actions">
-          <button class="btn btn-outline"
-                  @click="toggleSelectAll">
+        <div v-if="isSelectMode" class="batch-actions">
+          <button class="btn btn-outline" @click="toggleSelectAll">
             {{ isAllSelected ? '取消全选' : '全选' }}
           </button>
-          <button class="btn btn-outline"
-                  @click="showBatchRemoveConfirm = true"
-                  :disabled="selectedIds.length === 0">
+          <button
+            class="btn btn-outline"
+            @click="showBatchRemoveConfirm = true"
+            :disabled="selectedIds.length === 0"
+          >
             删除
           </button>
-          <button class="btn btn-outline"
-                  @click="batchAddToPlaylist"
-                  :disabled="selectedIds.length === 0">
+          <button
+            class="btn btn-outline"
+            @click="batchAddToPlaylist"
+            :disabled="selectedIds.length === 0"
+          >
             添加到歌单
           </button>
-          <button class="btn btn-outline"
-                  @click="batchMoveToPlaylist"
-                  :disabled="selectedIds.length === 0">
+          <button
+            class="btn btn-outline"
+            @click="batchMoveToPlaylist"
+            :disabled="selectedIds.length === 0"
+          >
             移动到歌单
           </button>
         </div>
       </transition>
 
-      <div v-if="currentPlaylist.tracks.length === 0"
-           class="empty-state detail-empty-state">
+      <div v-if="currentPlaylist.tracks.length === 0" class="empty-state detail-empty-state">
         <p>歌单为空</p>
         <p class="hint">在搜索结果中点击"更多"按钮，选择"添加到歌单"</p>
       </div>
 
-      <div v-else
-           class="detail-track-section">
+      <div v-else class="detail-track-section">
         <div class="list-header">
           <div class="header-checkbox"></div>
           <div class="header-song">歌曲</div>
           <div class="header-artist">作者</div>
           <div class="header-actions">操作</div>
         </div>
-        <div class="track-list"
-             ref="trackListRef"
-             @mousemove="handleContainerMouseMove"
-             @mouseup="handleContainerMouseUp"
-             @mouseleave="handleContainerMouseUp"
-             @touchmove="handleContainerTouchMove"
-             @touchend="handleContainerMouseUp">
-          <div v-for="(track, index) in currentPlaylist.tracks"
-               :key="track.id"
-               class="track-item"
-               :class="{ 'selected': selectedIds.includes(track.id), 'active': audioStore.currentAudio?.id === track.id, 'sort-dragging': dragSortIndex === index, 'sort-over': overSortIndex === index && dragSortIndex !== null }"
-               @mousedown="handleDragSortMouseDown(index, $event)"
-               @touchstart="handleDragSortMouseDown(index, $event)"
-               @click="isSelectMode ? toggleSelect(track.id) : !hasTriggeredDrag && playTrack(track)">
-            <div v-if="isSelectMode"
-                 class="item-checkbox"
-                 @click.stop="toggleSelect(track.id)">
-              <Icon :icon="selectedIds.includes(track.id) ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'"
-                    width="20"
-                    height="20" />
+        <div
+          class="track-list"
+          ref="trackListRef"
+          @mousemove="handleContainerMouseMove"
+          @mouseup="handleContainerMouseUp"
+          @mouseleave="handleContainerMouseUp"
+          @touchmove="handleContainerTouchMove"
+          @touchend="handleContainerMouseUp"
+        >
+          <div
+            v-for="(track, index) in sortedPlaylistTracks"
+            :key="track.id"
+            class="track-item"
+            :class="{
+              selected: selectedIds.includes(track.id),
+              active: audioStore.currentAudio?.id === track.id,
+              'sort-dragging': dragSortIndex === index,
+              'sort-over': overSortIndex === index && dragSortIndex !== null,
+            }"
+            @mousedown="handleDragSortMouseDown(index, $event)"
+            @touchstart="handleDragSortMouseDown(index, $event)"
+            @click="isSelectMode ? toggleSelect(track.id) : !hasTriggeredDrag && playTrack(track)"
+          >
+            <div v-if="isSelectMode" class="item-checkbox" @click.stop="toggleSelect(track.id)">
+              <Icon
+                :icon="
+                  selectedIds.includes(track.id)
+                    ? 'mdi:checkbox-marked'
+                    : 'mdi:checkbox-blank-outline'
+                "
+                width="20"
+                height="20"
+              />
             </div>
             <div class="track-info">
-              <HighlightedText class="track-title"
-                               :title="track.title"
-                               :text="track.title" />
+              <HighlightedText class="track-title" :title="track.title" :text="track.title" />
             </div>
             <div class="track-artist-cell">
-              <div class="track-artist"
-                   :title="track.artist">{{ track.artist }}</div>
+              <div class="track-artist" :title="track.artist">{{ track.artist }}</div>
             </div>
             <div class="track-actions">
-              <button class="action-btn favorite-btn"
-                      :class="{ 'active': isFavorite(track.id) }"
-                      @click.stop="toggleFavorite(track)"
-                      :title="isFavorite(track.id) ? '取消收藏' : '收藏'">
-                <Icon :icon="isFavorite(track.id) ? 'mdi:heart' : 'mdi:heart-outline'"
-                      width="16"
-                      height="16" />
+              <button
+                class="action-btn favorite-btn"
+                :class="{ active: isFavorite(track.id) }"
+                @click.stop="toggleFavorite(track)"
+                :title="isFavorite(track.id) ? '取消收藏' : '收藏'"
+                :aria-label="isFavorite(track.id) ? '取消收藏' : '收藏'"
+              >
+                <Icon
+                  :icon="isFavorite(track.id) ? 'mdi:heart' : 'mdi:heart-outline'"
+                  width="16"
+                  height="16"
+                />
               </button>
-              <TrackActionMenu :items="playlistTrackMenuItems"
-                               @select="(action) => handleTrackMenuSelect(track, action)" />
+              <TrackActionMenu
+                :items="playlistTrackMenuItems"
+                @select="(action) => handleTrackMenuSelect(track, action)"
+              />
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <div v-if="showCreateModal"
-         class="modal-overlay"
-         @click="showCreateModal = false">
-      <div class="modal"
-           @click.stop>
+    <div v-if="showCreateModal" class="modal-overlay" @click="showCreateModal = false">
+      <div class="modal" @click.stop>
         <h3>新建歌单</h3>
-        <input v-model="newPlaylistName"
-               class="input"
-               placeholder="输入歌单名称"
-               @keyup.enter="createPlaylist" />
+        <input
+          v-model="newPlaylistName"
+          class="input"
+          placeholder="输入歌单名称"
+          @keyup.enter="createPlaylist"
+        />
         <div class="modal-actions">
-          <button class="btn cancel"
-                  @click="showCreateModal = false">
-            取消
-          </button>
-          <button class="btn confirm"
-                  @click="createPlaylist">
-            创建
-          </button>
+          <button class="btn cancel" @click="showCreateModal = false">取消</button>
+          <button class="btn confirm" @click="createPlaylist">创建</button>
         </div>
       </div>
     </div>
 
-    <TitleEditModal :visible="showEditModal"
-                    v-model="editPlaylistName"
-                    title="编辑歌单"
-                    placeholder="输入歌单名称"
-                    @update:visible="(value) => !value && cancelEditPlaylist()"
-                    @confirm="saveEditPlaylist" />
+    <Teleport to="body">
+      <div v-if="showEditModal" class="modal-overlay" @click="cancelEditPlaylist">
+        <div class="modal playlist-edit-modal" @click.stop>
+          <h3>编辑歌单</h3>
+          <input
+            v-model="editPlaylistName"
+            class="input"
+            placeholder="歌单名称"
+            maxlength="60"
+            @keyup.enter="saveEditPlaylist"
+          />
+          <textarea
+            v-model="editPlaylistDescription"
+            class="playlist-edit-textarea"
+            rows="3"
+            maxlength="300"
+            placeholder="歌单描述（可选，最多 300 字）"
+          ></textarea>
+          <div class="playlist-edit-cover">
+            <div class="playlist-edit-cover-preview">
+              <img
+                v-if="editPlaylistCoverPreview"
+                :src="editPlaylistCoverPreview"
+                alt="歌单封面预览"
+                referrerpolicy="no-referrer"
+                decoding="async"
+              />
+              <Icon v-else icon="mdi:music-note" width="48" height="48" />
+            </div>
+            <div class="playlist-edit-cover-fields">
+              <input
+                v-model="editPlaylistCover"
+                class="input playlist-edit-cover-input"
+                placeholder="封面图片地址（https://...，留空沿用曲目封面）"
+                @keyup.enter="saveEditPlaylist"
+              />
+              <button
+                v-if="editPlaylistCover"
+                type="button"
+                class="btn btn-outline playlist-edit-cover-clear"
+                @click="editPlaylistCover = ''"
+              >
+                清空封面
+              </button>
+            </div>
+          </div>
+          <div v-if="editPlaylistCoverCandidates.length > 0" class="playlist-cover-candidates">
+            <span class="playlist-cover-candidates-label">或从曲目中选封面：</span>
+            <div class="playlist-cover-candidates-list">
+              <button
+                v-for="candidate in editPlaylistCoverCandidates"
+                :key="candidate.url"
+                type="button"
+                class="playlist-cover-candidate"
+                :class="{ active: editPlaylistCover === candidate.url }"
+                :aria-label="`使用曲目封面：${candidate.title || '未命名曲目'}`"
+                :title="candidate.title || ''"
+                @click="selectPlaylistCoverCandidate(candidate.url)"
+              >
+                <img
+                  :src="getProxyUrl(candidate.url)"
+                  alt=""
+                  referrerpolicy="no-referrer"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </button>
+            </div>
+          </div>
+          <p v-if="editPlaylistCoverError" class="playlist-edit-error">
+            {{ editPlaylistCoverError }}
+          </p>
+          <div class="modal-actions">
+            <button class="btn cancel" @click="cancelEditPlaylist">取消</button>
+            <button class="btn confirm" @click="saveEditPlaylist">保存</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
 
-    <TitleEditModal :visible="showEditTrackTitleModal"
-                    v-model="editTrackTitle"
-                    title="修改歌曲标题"
-                    placeholder="输入新的歌曲标题"
-                    @update:visible="(value) => !value && cancelEditTrackTitle()"
-                    @confirm="saveTrackTitle" />
+    <TitleEditModal
+      :visible="showEditTrackTitleModal"
+      v-model="editTrackTitle"
+      title="修改歌曲标题"
+      placeholder="输入新的歌曲标题"
+      @update:visible="(value) => !value && cancelEditTrackTitle()"
+      @confirm="saveTrackTitle"
+    />
 
     <Teleport to="body">
-      <div v-if="showMoveToPlaylistModal"
-           class="modal-overlay"
-           @click="showMoveToPlaylistModal = false">
-        <div class="modal playlist-select-modal"
-             @click.stop>
+      <div v-if="showImportPlaylistModal" class="modal-overlay" @click="closeImportPlaylistModal">
+        <div class="modal import-playlist-modal" @click.stop>
+          <h3>导入歌单</h3>
+          <p class="import-playlist-hint">粘贴分享文本（从其他设备或其他歌单分享得到的文本）</p>
+          <textarea
+            v-model="importPlaylistText"
+            class="import-playlist-textarea"
+            rows="8"
+            placeholder="粘贴歌单分享文本"
+          ></textarea>
+          <div class="modal-actions">
+            <button class="btn cancel" @click="closeImportPlaylistModal">取消</button>
+            <button
+              class="btn confirm"
+              :disabled="!importPlaylistText.trim()"
+              @click="importPlaylist"
+            >
+              导入
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        v-if="showMoveToPlaylistModal"
+        class="modal-overlay"
+        @click="showMoveToPlaylistModal = false"
+      >
+        <div class="modal playlist-select-modal" @click.stop>
           <h3>选择目标歌单</h3>
           <div class="playlist-select-list">
-            <div v-for="playlist in playlists.filter(p => p.id !== currentPlaylist?.id)"
-                 :key="playlist.id"
-                 class="playlist-select-item"
-                 @click="moveToPlaylist(playlist.id)">
+            <div
+              v-for="playlist in playlists.filter((p) => p.id !== currentPlaylist?.id)"
+              :key="playlist.id"
+              class="playlist-select-item"
+              @click="moveToPlaylist(playlist.id)"
+            >
               <div class="playlist-select-name">{{ playlist.name }}</div>
               <div class="playlist-select-count">{{ playlist.tracks.length }} 首</div>
             </div>
-            <div v-if="playlists.filter(p => p.id !== currentPlaylist?.id).length === 0"
-                 class="empty-state">
+            <div
+              v-if="playlists.filter((p) => p.id !== currentPlaylist?.id).length === 0"
+              class="empty-state"
+            >
               <p>暂无其他歌单</p>
               <p class="hint">请先创建新歌单</p>
             </div>
           </div>
           <div class="modal-actions">
-            <button class="btn cancel"
-                    @click="showMoveToPlaylistModal = false">
-              取消
-            </button>
+            <button class="btn cancel" @click="showMoveToPlaylistModal = false">取消</button>
           </div>
         </div>
       </div>
 
-      <div v-if="showBatchRemoveConfirm"
-           class="modal-overlay"
-           @click="cancelBatchRemove">
-        <div class="modal"
-             @click.stop>
+      <div v-if="showBatchRemoveConfirm" class="modal-overlay" @click="cancelBatchRemove">
+        <div class="modal" @click.stop>
           <h3>确认删除</h3>
-          <div class="confirm-modal-content">确定要从歌单中移除选中的 {{ selectedIds.length }} 首歌曲吗？</div>
+          <div class="confirm-modal-content">
+            确定要从歌单中移除选中的 {{ selectedIds.length }} 首歌曲吗？
+          </div>
           <div class="modal-actions">
-            <button class="btn cancel"
-                    @click="cancelBatchRemove">
-              取消
-            </button>
-            <button class="btn confirm"
-                    @click="confirmBatchRemove">
-              确定删除
-            </button>
+            <button class="btn cancel" @click="cancelBatchRemove">取消</button>
+            <button class="btn confirm" @click="confirmBatchRemove">确定删除</button>
           </div>
         </div>
       </div>
 
-      <div v-if="showAddToPlaylistMenu"
-           class="add-to-playlist-overlay"
-           @click="closeAddToPlaylistMenu">
-        <div class="add-to-playlist-modal"
-             @click.stop>
+      <div
+        v-if="showAddToPlaylistMenu"
+        class="add-to-playlist-overlay"
+        @click="closeAddToPlaylistMenu"
+      >
+        <div class="add-to-playlist-modal" @click.stop>
           <div class="modal-header">
-            <h4>{{ selectedTracksForPlaylist.length > 1 ? '添加 ' + selectedTracksForPlaylist.length + ' 首到歌单' : '添加到歌单' }}</h4>
-            <button class="close-btn"
-                    @click="closeAddToPlaylistMenu">
-              <Icon icon="mdi:close"
-                    width="20"
-                    height="20" />
+            <h4>
+              {{
+                selectedTracksForPlaylist.length > 1
+                  ? '添加 ' + selectedTracksForPlaylist.length + ' 首到歌单'
+                  : '添加到歌单'
+              }}
+            </h4>
+            <button class="close-btn" @click="closeAddToPlaylistMenu" aria-label="关闭">
+              <Icon icon="mdi:close" width="20" height="20" />
             </button>
           </div>
           <div class="modal-body">
-            <div v-if="playlists.length === 0"
-                 class="empty-playlists">
+            <div v-if="playlists.length === 0" class="empty-playlists">
               <p>暂无歌单</p>
               <p class="hint">请先创建歌单</p>
             </div>
-            <div v-else
-                 class="playlist-list">
-              <div v-for="playlist in playlists"
-                   :key="playlist.id"
-                   class="playlist-item"
-                   @click="handleAddToPlaylist(playlist.id)">
+            <div v-else class="playlist-list">
+              <div
+                v-for="playlist in playlists"
+                :key="playlist.id"
+                class="playlist-item"
+                @click="handleAddToPlaylist(playlist.id)"
+              >
                 <div class="playlist-info">
                   <div class="playlist-name">{{ playlist.name }}</div>
                   <div class="playlist-count">{{ playlist.tracks.length }} 首</div>
@@ -337,15 +518,18 @@
 </template>
 
 <script setup>
-import { ref, inject, computed, watch, onUnmounted, Teleport } from 'vue'
+import { ref, inject, computed, watch, onUnmounted } from 'vue'
 import { useAudioStore } from '../stores/audio'
-import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue/offline'
 import userDataApi from '../api/userData'
 import HighlightedText from './HighlightedText.vue'
 import TrackActionMenu from './TrackActionMenu.vue'
 import TitleEditModal from './TitleEditModal.vue'
 import { getProxyUrl } from '../utils/media'
 import { useTrackActions } from '../composables/useTrackActions'
+import { useDragSort } from '../composables/useDragSort'
+import { computeReorderShifts, reorderByDrop, resolveDropIndex } from '../utils/listReorder'
+import { usePlaybackSortOrder } from '../composables/usePlaybackSortOrder'
 import { toastSuccess, toastWarning, toastInfo } from '../utils/toast'
 import { showErrorToast } from '../utils/error'
 import { hasSameTrack } from '../utils/trackIdentity'
@@ -357,7 +541,18 @@ import {
   touchPlaylist,
   writeScopedStorageItem,
 } from '../utils/syncData'
+import { shuffleTracks, sortTracks, TRACK_SORT_OPTIONS } from '../utils/trackSort'
 import { hasStoredUserInfo } from '../utils/userInfoStorage'
+import { copyTextToClipboard } from '../utils/clipboard'
+import {
+  buildPlaylistSharePayload,
+  createPlaylistFromSharePayload,
+  normalizePlaylistCover,
+  normalizePlaylistDescription,
+  parsePlaylistShareText,
+  serializePlaylistShare,
+  summarizePlaylistSharePayload,
+} from '../utils/playlistShare'
 
 const audioStore = useAudioStore()
 const playlists = inject('playlists')
@@ -371,32 +566,30 @@ const {
 } = useTrackActions()
 
 const trackListRef = ref(null)
-const longPressTimer = ref(null)
-const isDragSortMode = ref(false)
-const dragSortIndex = ref(null)
-const overSortIndex = ref(null)
-const hasTriggeredDrag = ref(false)
-const startY = ref(0)
-const startX = ref(0)
-const isCoarsePointer =
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(pointer: coarse)').matches
-const DRAG_THRESHOLD = isCoarsePointer ? 18 : 10
-const LONG_PRESS_DELAY_MS = isCoarsePointer ? 650 : 500
-
-const isInteractiveDragTarget = (event) => {
-  const target = event?.target
-  return (
-    typeof Element !== 'undefined' &&
-    target instanceof Element &&
-    Boolean(
-      target.closest(
-        'button, a, input, textarea, select, label, [data-no-drag-sort], .item-checkbox, .track-actions'
-      )
-    )
-  )
-}
+const {
+  handleDragSortMouseDown,
+  handleContainerMouseMove,
+  handleContainerTouchMove,
+  handleContainerMouseUp,
+  dragSortIndex,
+  overSortIndex,
+  hasTriggeredDrag,
+} = useDragSort({
+  containerRef: trackListRef,
+  itemSelector: '.track-item',
+  interactiveSelector:
+    'button, a, input, textarea, select, label, [data-no-drag-sort], .item-checkbox, .track-actions',
+  canStart: () => sortMode.value === 'default',
+  live: true,
+  triggerOnLongPress: true,
+  onLiveReorder: (fromIndex, toIndex) => {
+    const tracks = currentPlaylist.value?.tracks
+    if (!Array.isArray(tracks)) return
+    const draggedItem = tracks[fromIndex]
+    tracks.splice(fromIndex, 1)
+    tracks.splice(toIndex, 0, draggedItem)
+  },
+})
 
 const isSelectMode = ref(false)
 const selectedIds = ref([])
@@ -443,9 +636,7 @@ const confirmBatchRemove = async () => {
   const count = selectedIds.value.length
   replacePlaylist(
     touchPlaylist(currentPlaylist.value, {
-      tracks: currentPlaylist.value.tracks.filter(
-        (t) => !selectedIds.value.includes(t.id)
-      ),
+      tracks: currentPlaylist.value.tracks.filter((t) => !selectedIds.value.includes(t.id)),
     })
   )
   await savePlaylists({ mergeWithCloud: false })
@@ -485,9 +676,7 @@ const handleAddToPlaylist = async (playlistId) => {
     })
 
     if (addedCount === 0) {
-      toastInfo(
-        tracksToAdd.length > 1 ? '选中的歌曲都已在歌单中' : '这首歌已在歌单中'
-      )
+      toastInfo(tracksToAdd.length > 1 ? '选中的歌曲都已在歌单中' : '这首歌已在歌单中')
       return
     }
 
@@ -508,9 +697,7 @@ const handleAddToPlaylist = async (playlistId) => {
 const batchAddToPlaylist = () => {
   if (selectedIds.value.length === 0) return
 
-  const tracks = currentPlaylist.value.tracks.filter((t) =>
-    selectedIds.value.includes(t.id)
-  )
+  const tracks = currentPlaylist.value.tracks.filter((t) => selectedIds.value.includes(t.id))
   selectedTracksForPlaylist.value = tracks
   showAddToPlaylistMenu.value = true
 }
@@ -518,9 +705,7 @@ const batchAddToPlaylist = () => {
 const batchMoveToPlaylist = () => {
   if (selectedIds.value.length === 0) return
 
-  const tracks = currentPlaylist.value.tracks.filter((t) =>
-    selectedIds.value.includes(t.id)
-  )
+  const tracks = currentPlaylist.value.tracks.filter((t) => selectedIds.value.includes(t.id))
   showMoveToPlaylistModal.value = true
   tracksToMove.value = tracks
 }
@@ -555,11 +740,7 @@ const moveToPlaylist = async (targetPlaylistId) => {
   if (movedCount === 0) {
     showMoveToPlaylistModal.value = false
     tracksToMove.value = []
-    toastInfo(
-      selectedTrackCount > 1
-        ? '选中的歌曲都已在目标歌单中'
-        : '这首歌已在目标歌单中'
-    )
+    toastInfo(selectedTrackCount > 1 ? '选中的歌曲都已在目标歌单中' : '这首歌已在目标歌单中')
     return
   }
 
@@ -585,127 +766,45 @@ const moveToPlaylist = async (targetPlaylistId) => {
   }
 }
 
-const startLongPressTimer = (index) => {
-  longPressTimer.value = setTimeout(() => {
-    isDragSortMode.value = true
-    dragSortIndex.value = index
-    hasTriggeredDrag.value = true
-  }, LONG_PRESS_DELAY_MS)
-}
-
-const clearLongPressTimer = () => {
-  if (longPressTimer.value) {
-    clearTimeout(longPressTimer.value)
-    longPressTimer.value = null
-  }
-}
-
-const handleDragSortMouseDown = (index, event) => {
-  if (isInteractiveDragTarget(event)) {
-    return
-  }
-
-  hasTriggeredDrag.value = false
-  startY.value =
-    event.clientY || (event.touches && event.touches[0].clientY) || 0
-  startX.value =
-    event.clientX || (event.touches && event.touches[0].clientX) || 0
-  startLongPressTimer(index)
-}
-
-const getIndexFromEvent = (clientY) => {
-  if (!trackListRef.value) return -1
-  const items = trackListRef.value.querySelectorAll('.track-item')
-  for (let i = 0; i < items.length; i++) {
-    const rect = items[i].getBoundingClientRect()
-    if (clientY >= rect.top && clientY <= rect.bottom) {
-      return i
-    }
-  }
-  return -1
-}
-
-const handleContainerMouseMove = (event) => {
-  const deltaY = Math.abs(event.clientY - startY.value)
-  const deltaX = Math.abs(event.clientX - startX.value)
-
-  if (!isDragSortMode.value && deltaY > DRAG_THRESHOLD && deltaY > deltaX) {
-    clearLongPressTimer()
-    return
-  }
-
-  if (
-    !isDragSortMode.value ||
-    dragSortIndex.value === null ||
-    !currentPlaylist.value
-  )
-    return
-
-  event.preventDefault()
-  event.stopPropagation()
-
-  clearLongPressTimer()
-  const index = getIndexFromEvent(event.clientY)
-  if (index >= 0 && dragSortIndex.value !== index) {
-    overSortIndex.value = index
-    const tracks = currentPlaylist.value.tracks
-    const draggedItem = tracks[dragSortIndex.value]
-    tracks.splice(dragSortIndex.value, 1)
-    tracks.splice(index, 0, draggedItem)
-    dragSortIndex.value = index
-  }
-}
-
-const handleContainerTouchMove = (event) => {
-  const touch = event.touches[0]
-  if (!touch) {
-    return
-  }
-
-  const deltaY = Math.abs(touch.clientY - startY.value)
-  const deltaX = Math.abs(touch.clientX - startX.value)
-
-  if (!isDragSortMode.value && deltaY > DRAG_THRESHOLD && deltaY > deltaX) {
-    clearLongPressTimer()
-    return
-  }
-
-  if (
-    !isDragSortMode.value ||
-    dragSortIndex.value === null ||
-    !currentPlaylist.value
-  )
-    return
-
-  event.preventDefault()
-  event.stopPropagation()
-
-  clearLongPressTimer()
-  const index = getIndexFromEvent(touch.clientY)
-  if (index >= 0 && dragSortIndex.value !== index) {
-    overSortIndex.value = index
-    const tracks = currentPlaylist.value.tracks
-    const draggedItem = tracks[dragSortIndex.value]
-    tracks.splice(dragSortIndex.value, 1)
-    tracks.splice(index, 0, draggedItem)
-    dragSortIndex.value = index
-  }
-}
-
-const handleContainerMouseUp = () => {
-  clearLongPressTimer()
-  if (isDragSortMode.value) {
-    isDragSortMode.value = false
-    dragSortIndex.value = null
-    overSortIndex.value = null
-  }
-}
-
 const showCreateModal = ref(false)
 const newPlaylistName = ref('')
+const showImportPlaylistModal = ref(false)
+const importPlaylistText = ref('')
 const currentPlaylist = ref(null)
+const sortMode = ref('default')
+const trackSortOptions = TRACK_SORT_OPTIONS
+const sortedPlaylistTracks = computed(() => {
+  const tracks = currentPlaylist.value?.tracks
+  if (!Array.isArray(tracks)) {
+    return []
+  }
+  return sortTracks(tracks, sortMode.value)
+})
+const playlistDurationText = computed(() => {
+  const tracks = currentPlaylist.value?.tracks
+  if (!Array.isArray(tracks) || tracks.length === 0) {
+    return ''
+  }
+  const totalSeconds = tracks.reduce((sum, track) => sum + (Number(track?.duration) || 0), 0)
+  if (totalSeconds <= 0) {
+    return ''
+  }
+  const minutes = Math.round(totalSeconds / 60)
+  if (minutes < 60) {
+    return `${Math.max(1, minutes)} 分钟`
+  }
+  return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分钟`
+})
+const { handleSortModeChange } = usePlaybackSortOrder(
+  sortMode,
+  (mode) => sortTracks(currentPlaylist.value?.tracks || [], mode),
+  audioStore
+)
 const showEditModal = ref(false)
 const editPlaylistName = ref('')
+const editPlaylistDescription = ref('')
+const editPlaylistCover = ref('')
+const editPlaylistCoverError = ref('')
 const showEditTrackTitleModal = ref(false)
 const editTrackTitle = ref('')
 const editingTrackId = ref(null)
@@ -718,9 +817,6 @@ const selectedTracksForPlaylist = ref([])
 const playlistScrollContainer = ref(null)
 
 const detailScrollContainer = ref(null)
-const isDraggingPlaylist = ref(false)
-const startYPlaylist = ref(0)
-const scrollTopPlaylist = ref(0)
 const editingPlaylistId = ref(null)
 const playlistTrackMenuItems = [
   { key: 'next', label: '下一首播放', icon: 'mdi:playlist-play' },
@@ -731,158 +827,162 @@ const playlistTrackMenuItems = [
   { key: 'remove', label: '从歌单移除', icon: 'mdi:close', danger: true },
 ]
 
-// 拖拽排序相关
-const draggingId = ref(null)
-const dragStartY = ref(0)
+// 歌单列表拖拽排序（指针跟随 + 其余项让位，松手才提交顺序）
+const draggingPlaylistId = ref(null)
 const dragStartIndex = ref(-1)
-const isDragging = ref(false)
-const dragOffsetY = ref(0)
-const currentDragIndex = ref(-1)
-const itemHeight = 60 // 歌单项的高度（包括margin）
+const dragDropIndex = ref(-1)
+const dragOffsetPx = ref(0)
+let playlistDragStartClientY = 0
+let playlistDragPointerId = null
+let playlistDragHandleEl = null
+let playlistItemSlots = []
+let playlistDragFinalized = true
+let suppressPlaylistClick = false
+let suppressPlaylistClickTimer = null
 
-// 获取拖拽样式
-const getDragStyle = (id, index) => {
-  if (draggingId.value === id && isDragging.value) {
+const measurePlaylistItemSlots = () => {
+  const container = playlistScrollContainer.value
+  if (!container) {
+    return []
+  }
+  const containerRect = container.getBoundingClientRect()
+  const items = Array.from(container.querySelectorAll('.playlist-item'))
+  return items.map((el) => {
+    const rect = el.getBoundingClientRect()
     return {
-      transform: `translateY(${dragOffsetY.value}px) scale(1.05)`,
-      zIndex: 1000,
-      boxShadow:
-        '0 16px 50px rgba(14, 165, 233, 0.4), 0 8px 20px rgba(0, 0, 0, 0.3)',
-      opacity: '0.95',
+      top: Math.round(rect.top - containerRect.top + container.scrollTop),
+      height: Math.round(rect.height),
+    }
+  })
+}
+
+const getPlaylistItemStyle = (playlist, index) => {
+  const playlistId = playlist.id || playlist._id
+  if (draggingPlaylistId.value === null) {
+    return {}
+  }
+  if (draggingPlaylistId.value === playlistId) {
+    return {
+      transform: `translate3d(0, ${dragOffsetPx.value}px, 0) scale(1.03)`,
+      zIndex: 20,
+      position: 'relative',
     }
   }
-  return {}
+  const shifts = computeReorderShifts(playlistItemSlots, dragStartIndex.value, dragDropIndex.value)
+  const shift = shifts[index] || 0
+  if (!shift) {
+    return { transform: 'translate3d(0, 0, 0)' }
+  }
+  return { transform: `translate3d(0, ${shift}px, 0)` }
 }
 
-const handleMouseDown = (e, index, id) => {
-  e.preventDefault()
-  e.stopPropagation()
-
-  dragStartIndex.value = index
-  currentDragIndex.value = index
-  dragStartY.value = e.clientY
-  isDragging.value = true
-  draggingId.value = id
-  dragOffsetY.value = 0
-
-  document.addEventListener('mousemove', handleMouseMove)
-  document.addEventListener('mouseup', handleMouseUp)
-}
-
-const handleTouchStart = (e, index, id) => {
-  e.stopPropagation()
-
-  dragStartIndex.value = index
-  currentDragIndex.value = index
-  dragStartY.value = e.touches[0].clientY
-  isDragging.value = true
-  draggingId.value = id
-  dragOffsetY.value = 0
-
-  document.addEventListener('touchmove', handleTouchMove, { passive: false })
-  document.addEventListener('touchend', handleTouchEnd)
-}
-
-const handleMouseMove = (e) => {
-  if (!isDragging.value) return
-
-  const currentY = e.clientY
-  const offset = currentY - dragStartY.value
-  dragOffsetY.value = offset
-
-  // 计算目标索引
-  const newIndex = Math.round(dragStartIndex.value + offset / itemHeight)
-  const clampedIndex = Math.max(
-    0,
-    Math.min(newIndex, playlists.value.length - 1)
-  )
-
-  // 实时交换位置
-  if (clampedIndex !== currentDragIndex.value) {
-    swapItems(currentDragIndex.value, clampedIndex)
-    currentDragIndex.value = clampedIndex
+const handlePlaylistDragMove = (event) => {
+  if (draggingPlaylistId.value === null || event.pointerId !== playlistDragPointerId) {
+    return
+  }
+  const fromIndex = dragStartIndex.value
+  const startSlot = playlistItemSlots[fromIndex]
+  if (!startSlot) {
+    return
+  }
+  dragOffsetPx.value = Math.round(event.clientY - playlistDragStartClientY)
+  const centerY = startSlot.top + startSlot.height / 2 + dragOffsetPx.value
+  const nextDropIndex = resolveDropIndex(centerY, playlistItemSlots)
+  if (nextDropIndex >= 0 && nextDropIndex !== dragDropIndex.value) {
+    dragDropIndex.value = nextDropIndex
   }
 }
 
-const handleTouchMove = (e) => {
-  if (!isDragging.value) return
-  e.preventDefault()
-
-  const currentY = e.touches[0].clientY
-  const offset = currentY - dragStartY.value
-  dragOffsetY.value = offset
-
-  const newIndex = Math.round(dragStartIndex.value + offset / itemHeight)
-  const clampedIndex = Math.max(
-    0,
-    Math.min(newIndex, playlists.value.length - 1)
-  )
-
-  if (clampedIndex !== currentDragIndex.value) {
-    swapItems(currentDragIndex.value, clampedIndex)
-    currentDragIndex.value = clampedIndex
+const cleanupPlaylistDrag = () => {
+  window.removeEventListener('pointermove', handlePlaylistDragMove)
+  window.removeEventListener('pointerup', handlePlaylistDragEnd)
+  window.removeEventListener('pointercancel', handlePlaylistDragEnd)
+  if (playlistDragHandleEl && playlistDragPointerId !== null) {
+    try {
+      playlistDragHandleEl.releasePointerCapture?.(playlistDragPointerId)
+    } catch {
+      // 指针可能已释放，忽略
+    }
   }
+  playlistDragHandleEl = null
+  playlistDragPointerId = null
 }
 
-const swapItems = (fromIndex, toIndex) => {
-  if (fromIndex === toIndex) return
-
-  const item = playlists.value[fromIndex]
-  playlists.value.splice(fromIndex, 1)
-  playlists.value.splice(toIndex, 0, item)
-}
-
-const handleMouseUp = () => {
-  if (!isDragging.value) return
-
-  finishDrag()
-  document.removeEventListener('mousemove', handleMouseMove)
-  document.removeEventListener('mouseup', handleMouseUp)
-}
-
-const handleTouchEnd = () => {
-  if (!isDragging.value) return
-
-  finishDrag()
-  document.removeEventListener('touchmove', handleTouchMove)
-  document.removeEventListener('touchend', handleTouchEnd)
-}
-
-const finishDrag = () => {
-  // 保存排序后的歌单
-  if (dragStartIndex.value !== currentDragIndex.value) {
-    savePlaylists()
+const handlePlaylistDragEnd = (event) => {
+  if (playlistDragFinalized || draggingPlaylistId.value === null) {
+    return
   }
+  if (event && event.pointerId !== undefined && event.pointerId !== playlistDragPointerId) {
+    return
+  }
+  playlistDragFinalized = true
+  cleanupPlaylistDrag()
 
-  isDragging.value = false
-  draggingId.value = null
-  currentDragIndex.value = -1
+  const fromIndex = dragStartIndex.value
+  const toIndex = dragDropIndex.value
+  const moved = fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex
+
+  // 拖动结束后短时间内忽略点击，避免误触进入歌单
+  suppressPlaylistClick = true
+  if (suppressPlaylistClickTimer) {
+    clearTimeout(suppressPlaylistClickTimer)
+  }
+  suppressPlaylistClickTimer = setTimeout(() => {
+    suppressPlaylistClick = false
+    suppressPlaylistClickTimer = null
+  }, 120)
+
+  draggingPlaylistId.value = null
   dragStartIndex.value = -1
-  dragOffsetY.value = 0
-}
+  dragDropIndex.value = -1
+  dragOffsetPx.value = 0
 
-const startDragPlaylist = (e) => {
-  isDraggingPlaylist.value = true
-  startYPlaylist.value = e.type.includes('touch') ? e.touches[0].pageY : e.pageY
-  scrollTopPlaylist.value = playlistScrollContainer.value.scrollTop
-  playlistScrollContainer.value.style.cursor = 'grabbing'
-  playlistScrollContainer.value.style.userSelect = 'none'
-}
-
-const onDragPlaylist = (e) => {
-  if (!isDraggingPlaylist.value) return
-
-  const y = e.type.includes('touch') ? e.touches[0].pageY : e.pageY
-  const walk = startYPlaylist.value - y
-  playlistScrollContainer.value.scrollTop = scrollTopPlaylist.value + walk
-}
-
-const endDragPlaylist = () => {
-  isDraggingPlaylist.value = false
-  if (playlistScrollContainer.value) {
-    playlistScrollContainer.value.style.cursor = 'grab'
-    playlistScrollContainer.value.style.userSelect = 'auto'
+  if (moved) {
+    playlists.value = reorderByDrop(playlists.value, fromIndex, toIndex)
+    void savePlaylists()
   }
+}
+
+const handlePlaylistDragStart = (event, index, id) => {
+  if (draggingPlaylistId.value !== null) {
+    return
+  }
+  if (event.pointerType === 'mouse' && event.button !== 0) {
+    return
+  }
+  event.preventDefault()
+  event.stopPropagation()
+
+  playlistItemSlots = measurePlaylistItemSlots()
+  if (playlistItemSlots.length !== playlists.value.length) {
+    return
+  }
+
+  playlistDragStartClientY = event.clientY
+  playlistDragPointerId = event.pointerId
+  playlistDragHandleEl = event.currentTarget
+  playlistDragFinalized = false
+
+  dragStartIndex.value = index
+  dragDropIndex.value = index
+  dragOffsetPx.value = 0
+  draggingPlaylistId.value = id
+
+  try {
+    event.currentTarget?.setPointerCapture?.(event.pointerId)
+  } catch {
+    // 某些浏览器不支持，忽略
+  }
+  window.addEventListener('pointermove', handlePlaylistDragMove)
+  window.addEventListener('pointerup', handlePlaylistDragEnd)
+  window.addEventListener('pointercancel', handlePlaylistDragEnd)
+}
+
+const handlePlaylistItemClick = (playlist) => {
+  if (suppressPlaylistClick) {
+    return
+  }
+  openPlaylist(playlist)
 }
 
 const replacePlaylist = (nextPlaylist) => {
@@ -914,9 +1014,7 @@ const savePlaylists = async (options = {}) => {
     return
   }
 
-  await userDataApi
-    .updatePlaylists(playlists.value, { mergeWithCloud })
-    .catch(() => undefined)
+  await userDataApi.updatePlaylists(playlists.value, { mergeWithCloud }).catch(() => undefined)
 }
 
 const createPlaylist = async () => {
@@ -936,15 +1034,92 @@ const createPlaylist = async () => {
   toastSuccess('歌单已创建')
 }
 
-const editPlaylist = (playlist) => {
+const openImportPlaylistModal = () => {
+  importPlaylistText.value = ''
+  showImportPlaylistModal.value = true
+}
+
+const closeImportPlaylistModal = () => {
+  showImportPlaylistModal.value = false
+  importPlaylistText.value = ''
+}
+
+const importPlaylist = async () => {
+  const parsed = parsePlaylistShareText(importPlaylistText.value)
+  if (!parsed.ok) {
+    toastWarning(parsed.error || '歌单分享文本无效')
+    return
+  }
+
+  await refreshCloudState()
+
+  const playlist = createPlaylistFromSharePayload(parsed.payload, playlists.value)
+  const summary = summarizePlaylistSharePayload(parsed.payload)
+
+  playlists.value.unshift(playlist)
+  await savePlaylists({ mergeWithCloud: false })
+  closeImportPlaylistModal()
+  toastSuccess(`已导入歌单「${playlist.name}」（${summary.trackCount} 首）`)
+}
+
+const shareCurrentPlaylist = async () => {
+  if (!currentPlaylist.value) {
+    return
+  }
+
+  const payload = buildPlaylistSharePayload(currentPlaylist.value)
+  const summary = summarizePlaylistSharePayload(payload)
+
+  try {
+    await copyTextToClipboard(serializePlaylistShare(payload))
+    toastSuccess(`已复制歌单「${summary.name}」分享文本（${summary.trackCount} 首）`)
+  } catch (error) {
+    toastWarning(error?.message || '复制分享文本失败')
+  }
+}
+
+const openEditPlaylistModal = (playlist) => {
   editingPlaylistId.value = playlist.id
-  editPlaylistName.value = playlist.name
+  editPlaylistName.value = playlist.name || ''
+  editPlaylistDescription.value = playlist.description || ''
+  editPlaylistCover.value = playlist.cover || ''
+  editPlaylistCoverError.value = ''
   showEditModal.value = true
+}
+
+const editPlaylistCoverPreview = computed(() => {
+  const normalized = normalizePlaylistCover(editPlaylistCover.value)
+  if (normalized) return getProxyUrl(normalized)
+  const playlist = playlists.value.find((p) => p.id === editingPlaylistId.value)
+  const fallbackCover = playlist?.tracks?.[0]?.cover || ''
+  return fallbackCover ? getProxyUrl(fallbackCover) : ''
+})
+
+const editPlaylistCoverCandidates = computed(() => {
+  const playlist = playlists.value.find((p) => p.id === editingPlaylistId.value)
+  const tracks = Array.isArray(playlist?.tracks) ? playlist.tracks : []
+  const seen = new Set()
+  const candidates = []
+  tracks.forEach((track) => {
+    const url = String(track?.cover || '').trim()
+    if (!url || seen.has(url)) return
+    seen.add(url)
+    candidates.push({ url, title: track?.title || '' })
+  })
+  return candidates.slice(0, 8)
+})
+
+const selectPlaylistCoverCandidate = (url) => {
+  editPlaylistCover.value = url
+  editPlaylistCoverError.value = ''
 }
 
 const cancelEditPlaylist = () => {
   showEditModal.value = false
   editPlaylistName.value = ''
+  editPlaylistDescription.value = ''
+  editPlaylistCover.value = ''
+  editPlaylistCoverError.value = ''
   editingPlaylistId.value = null
 }
 
@@ -954,12 +1129,24 @@ const saveEditPlaylist = async () => {
     return
   }
 
+  const coverText = editPlaylistCover.value.trim()
+  const normalizedCover = normalizePlaylistCover(coverText)
+  if (coverText && !normalizedCover) {
+    editPlaylistCoverError.value = '请输入有效的图片地址（https:// 开头）'
+    return
+  }
+  editPlaylistCoverError.value = ''
+
   await refreshCloudState()
 
   const playlist = playlists.value.find((p) => p.id === editingPlaylistId.value)
   if (playlist) {
     replacePlaylist(
-      touchPlaylist(playlist, { name: editPlaylistName.value.trim() })
+      touchPlaylist(playlist, {
+        name: editPlaylistName.value.trim(),
+        description: normalizePlaylistDescription(editPlaylistDescription.value),
+        cover: normalizedCover,
+      })
     )
     await savePlaylists({ mergeWithCloud: false })
   }
@@ -975,15 +1162,11 @@ const deletePlaylist = async (playlistId) => {
 
   await refreshCloudState()
 
-  playlists.value = playlists.value.filter(
-    (p) => (p.id || p._id) !== playlistId
-  )
+  playlists.value = playlists.value.filter((p) => (p.id || p._id) !== playlistId)
   writeScopedStorageItem(PLAYLISTS_STORAGE_KEY, playlists.value)
   markItemDeleted('playlists', playlistId)
 
-  if (
-    (currentPlaylist.value?.id || currentPlaylist.value?._id) === playlistId
-  ) {
+  if ((currentPlaylist.value?.id || currentPlaylist.value?._id) === playlistId) {
     currentPlaylist.value = null
   }
 
@@ -1028,9 +1211,7 @@ watch(
   (newPlaylists) => {
     if (currentPlaylist.value) {
       const playlistId = currentPlaylist.value.id || currentPlaylist.value._id
-      const updatedPlaylist = newPlaylists.find(
-        (p) => (p.id || p._id) === playlistId
-      )
+      const updatedPlaylist = newPlaylists.find((p) => (p.id || p._id) === playlistId)
       if (updatedPlaylist) {
         currentPlaylist.value = updatedPlaylist
       }
@@ -1041,20 +1222,33 @@ watch(
 
 onUnmounted(() => {
   setPlaylistDetailVisible(false)
+  cleanupPlaylistDrag()
+  if (suppressPlaylistClickTimer) {
+    clearTimeout(suppressPlaylistClickTimer)
+  }
 })
 
 const playTrack = (track) => {
   if (currentPlaylist.value?.tracks) {
-    audioStore.setPlaylist(currentPlaylist.value.tracks)
+    audioStore.setPlaylist(sortedPlaylistTracks.value)
   }
   audioStore.playAudio(track)
 }
 
 const playAll = () => {
   if (currentPlaylist.value.tracks.length > 0) {
-    audioStore.setPlaylist(currentPlaylist.value.tracks)
-  audioStore.playAudio(currentPlaylist.value.tracks[0])
+    audioStore.setPlaylist(sortedPlaylistTracks.value)
+    audioStore.playAudio(sortedPlaylistTracks.value[0])
   }
+}
+
+const handleShufflePlay = () => {
+  const list = shuffleTracks(sortedPlaylistTracks.value)
+  if (!list.length) {
+    return
+  }
+  audioStore.setPlaylist(list)
+  audioStore.playAudio(list[0])
 }
 
 const syncTrackTitleAcrossPlaybackState = (trackId, title) => {
@@ -1110,17 +1304,13 @@ const saveTrackTitle = async () => {
     await refreshCloudState()
 
     const playlistId = currentPlaylist.value.id || currentPlaylist.value._id
-    const playlist = playlists.value.find(
-      (item) => (item.id || item._id) === playlistId
-    )
+    const playlist = playlists.value.find((item) => (item.id || item._id) === playlistId)
 
     if (!playlist) {
       throw new Error('歌单不存在或已被删除')
     }
 
-    const targetTrack = playlist.tracks.find(
-      (item) => String(item.id) === editingTrackId.value
-    )
+    const targetTrack = playlist.tracks.find((item) => String(item.id) === editingTrackId.value)
 
     if (!targetTrack) {
       throw new Error('歌曲不存在或已被移除')
@@ -1132,9 +1322,7 @@ const saveTrackTitle = async () => {
     }
 
     const nextTracks = playlist.tracks.map((item) =>
-      String(item.id) === editingTrackId.value
-        ? { ...item, title: nextTitle }
-        : item
+      String(item.id) === editingTrackId.value ? { ...item, title: nextTitle } : item
     )
     const updatedPlaylist = touchPlaylist(playlist, { tracks: nextTracks })
 
@@ -1153,9 +1341,7 @@ const removeTrack = async (trackId) => {
     return
   }
 
-  const nextTracks = currentPlaylist.value.tracks.filter(
-    (t) => t.id !== trackId
-  )
+  const nextTracks = currentPlaylist.value.tracks.filter((t) => t.id !== trackId)
   if (nextTracks.length === currentPlaylist.value.tracks.length) {
     return
   }
@@ -1201,11 +1387,6 @@ const handleTrackMenuSelect = (track, action) => {
       break
   }
 }
-
-const formatDate = (dateString) => {
-  const date = new Date(dateString)
-  return date.toLocaleDateString('zh-CN')
-}
 </script>
 
 <style scoped>
@@ -1219,9 +1400,207 @@ const formatDate = (dateString) => {
 
 .playlist-header {
   display: flex;
-  justify-content: flex-end;
-  padding-bottom: 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 14px;
   flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.playlist-header-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.playlist-header-count {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.playlist-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.create-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.import-playlist-modal {
+  max-width: min(520px, 92vw);
+}
+
+.import-playlist-hint {
+  margin: -12px 0 14px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.import-playlist-textarea {
+  width: 100%;
+  min-height: 150px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(14, 165, 233, 0.3);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.import-playlist-textarea:focus {
+  border-color: var(--primary);
+  background: var(--surface-3);
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
+}
+
+.import-playlist-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.detail-description {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.playlist-edit-modal {
+  max-width: min(560px, 92vw);
+}
+
+.playlist-edit-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 84px;
+  padding: 12px 14px;
+  margin: -12px 0 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(14, 165, 233, 0.3);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.playlist-edit-textarea:focus {
+  border-color: var(--primary);
+  background: var(--surface-3);
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
+}
+
+.playlist-edit-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.playlist-edit-cover {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.playlist-edit-cover-preview {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  border: 1px solid var(--surface-3);
+  color: var(--text-muted);
+}
+
+.playlist-edit-cover-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.playlist-edit-cover-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.playlist-edit-cover-input {
+  margin-bottom: 0;
+}
+
+.playlist-edit-cover-clear {
+  align-self: flex-start;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.playlist-cover-candidates {
+  margin-bottom: 14px;
+}
+
+.playlist-cover-candidates-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.playlist-cover-candidates-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.playlist-cover-candidate {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  background: var(--surface-2);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.playlist-cover-candidate img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.playlist-cover-candidate.active {
+  border-color: var(--primary);
+}
+
+.playlist-edit-error {
+  margin: -8px 0 14px;
+  font-size: 13px;
+  color: #ef4444;
 }
 
 .playlist-header h3 {
@@ -1232,28 +1611,10 @@ const formatDate = (dateString) => {
   letter-spacing: 0.5px;
 }
 
-.create-btn {
-  display: flex;
-  align-items: center;
-  padding: 6px 16px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: all 0.2s;
-  font-size: 13px;
-}
-
-.create-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.15);
-}
-
 .playlist-content {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  cursor: grab;
   overscroll-behavior: contain;
   /* 隐藏滚动条但保留滚动功能 */
   -ms-overflow-style: none;
@@ -1262,10 +1623,6 @@ const formatDate = (dateString) => {
 
 .playlist-content::-webkit-scrollbar {
   display: none;
-}
-
-.playlist-content:active {
-  cursor: grabbing;
 }
 
 .empty-state {
@@ -1300,7 +1657,7 @@ const formatDate = (dateString) => {
 
 /* TransitionGroup 动画 */
 .playlist-move {
-  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .playlist-enter-active,
@@ -1317,27 +1674,35 @@ const formatDate = (dateString) => {
 .playlist-item {
   display: flex;
   align-items: center;
-  border-radius: 12px;
-  background: rgba(30, 41, 59, 0.4);
-  backdrop-filter: blur(20px);
+  border-radius: 14px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
   margin-bottom: 4px;
-  padding: 4px 8px;
+  padding: 10px 12px;
   cursor: pointer;
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s ease,
-    background 0.3s ease;
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background 0.2s ease,
+    border-color 0.2s ease;
   user-select: none;
-  will-change: transform;
   position: relative;
 }
 
 .playlist-item:hover {
-  background: var(--bg-tertiary);
-  transform: translateX(4px);
+  background: var(--surface-2);
+  border-color: var(--border-default);
 }
 
 .playlist-item.dragging {
   cursor: grabbing;
   transition: none;
+  background: var(--surface-2);
+  border-color: var(--primary);
+  box-shadow: 0 14px 32px rgba(2, 6, 23, 0.28);
+}
+
+.playlist-list-inner.is-reordering .playlist-item:not(.dragging) {
+  pointer-events: none;
 }
 
 .drag-handle {
@@ -1349,26 +1714,27 @@ const formatDate = (dateString) => {
   margin-right: 12px;
   color: var(--text-muted);
   cursor: grab;
-  transition: all 0.2s ease;
+  touch-action: none;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
 }
 
 .drag-handle:hover {
   color: var(--primary);
   background: rgba(14, 165, 233, 0.15);
-  transform: scale(1.1);
 }
 
 .drag-handle:active {
   cursor: grabbing;
-  transform: scale(0.95);
 }
 
 .playlist-cover {
-  width: 48px;
-  height: 48px;
-  border-radius: 8px;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
   background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
   display: flex;
   align-items: center;
@@ -1376,7 +1742,7 @@ const formatDate = (dateString) => {
   color: white;
   flex-shrink: 0;
   overflow: hidden;
-  margin-right: 15px;
+  margin-right: 14px;
 }
 
 .cover-image {
@@ -1392,8 +1758,8 @@ const formatDate = (dateString) => {
 
 .playlist-name {
   margin: 0;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -1418,7 +1784,7 @@ const formatDate = (dateString) => {
   border-radius: 50%;
   border: none;
   background: transparent;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--text-primary);
   cursor: pointer;
   transition: all 0.2s ease;
   display: flex;
@@ -1428,11 +1794,11 @@ const formatDate = (dateString) => {
 }
 
 .action-btn:hover {
-  color: white;
+  color: var(--primary);
 }
 
 .action-btn.delete {
-  color: rgba(244, 67, 54, 0.9);
+  color: #dc2626;
 }
 
 .action-btn.delete:hover {
@@ -1441,7 +1807,7 @@ const formatDate = (dateString) => {
 
 .action-btn.queue-next,
 .action-btn.queue-add {
-  color: rgba(14, 165, 233, 0.9);
+  color: #0284c7;
 }
 
 .action-btn.queue-next:hover,
@@ -1465,7 +1831,7 @@ const formatDate = (dateString) => {
   bottom: 0;
   height: var(--app-viewport-height);
   padding-bottom: calc(var(--player-bar-reserved-height) + var(--safe-area-bottom));
-  background: rgb(30 41 59 / 86%);
+  background: var(--panel-bg);
   backdrop-filter: blur(20px);
   z-index: 9999;
   display: flex;
@@ -1488,39 +1854,52 @@ const formatDate = (dateString) => {
 }
 
 .detail-header {
-  padding: 20px 20px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding: calc(14px + var(--safe-area-top)) 20px 16px;
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
-  align-items: center;
-  gap: 20px;
+  flex-direction: column;
+  gap: 14px;
   flex-shrink: 0;
   z-index: 10;
-  background: rgb(30 41 59 / 90%);
+  background: var(--panel-bg-strong);
   backdrop-filter: blur(20px);
 }
 
-.back-btn {
+.detail-header-bar {
   display: flex;
   align-items: center;
+}
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  padding: 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
+  padding: 8px 14px 8px 10px;
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 14px;
   cursor: pointer;
   transition: background-color 0.2s;
 }
 
 .back-btn:hover {
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.detail-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
 }
 
 .detail-cover {
-  width: 60px;
-  height: 60px;
-  border-radius: 8px;
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
   overflow: hidden;
   background: var(--bg-tertiary);
   display: flex;
@@ -1528,6 +1907,7 @@ const formatDate = (dateString) => {
   justify-content: center;
   color: var(--text-secondary);
   flex-shrink: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
 .detail-cover-image {
@@ -1539,27 +1919,65 @@ const formatDate = (dateString) => {
 .detail-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .detail-info h3 {
   margin: 0;
-  font-size: 24px;
+  font-size: 22px;
+  line-height: 1.3;
   font-weight: 600;
   color: var(--text-primary);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  word-break: break-word;
+}
+
+.detail-info .detail-meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.detail-info .detail-description {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 @media (max-width: 768px) {
+  .detail-header {
+    padding: calc(10px + var(--safe-area-top)) 16px 14px;
+    gap: 12px;
+  }
+
+  .detail-hero {
+    gap: 14px;
+  }
+
+  .detail-cover {
+    width: 78px;
+    height: 78px;
+    border-radius: 12px;
+  }
+
   .detail-info h3 {
-    font-size: 20px;
+    font-size: 19px;
   }
 }
 
 @media (max-width: 480px) {
   .detail-info h3 {
-    font-size: 18px;
+    font-size: 17px;
   }
 }
 
@@ -1585,32 +2003,24 @@ const formatDate = (dateString) => {
   }
 
   .detail-header {
-    padding: calc(8px + var(--safe-area-top)) 10px 8px;
+    padding: calc(10px + var(--safe-area-top)) 12px 12px;
     gap: 10px;
   }
 
   .back-btn {
-    padding: 8px;
+    padding: 7px 12px 7px 8px;
     gap: 4px;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .detail-cover {
-    width: 44px;
-    height: 44px;
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
   }
 
-  .detail-info p {
-    font-size: 12px;
-  }
-
-  .detail-actions {
-    padding: 8px 10px;
-    gap: 8px;
-  }
-
-  .detail-action-btn {
-    padding: 6px 12px;
+  .detail-info .detail-meta,
+  .detail-info .detail-description {
     font-size: 12px;
   }
 
@@ -1664,13 +2074,13 @@ const formatDate = (dateString) => {
 }
 
 @media (max-width: 375px) {
-  .detail-header {
-    gap: 8px;
+  .detail-hero {
+    gap: 10px;
   }
 
   .detail-cover {
-    width: 38px;
-    height: 38px;
+    width: 56px;
+    height: 56px;
   }
 
   .detail-info h3 {
@@ -1688,36 +2098,156 @@ const formatDate = (dateString) => {
   }
 }
 
-.detail-info p {
-  margin: 5px 0 0 0;
-  font-size: 14px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.detail-actions {
+.detail-toolbar {
   display: flex;
-  gap: 12px;
-  padding: 10px;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 20px 10px;
   flex-shrink: 0;
 }
 
-.detail-action-btn {
-  padding: 6px 16px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: all 0.2s;
-  font-size: 13px;
+.detail-toolbar-primary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.detail-action-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.toolbar-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text-primary);
+}
+
+.toolbar-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.toolbar-btn.primary {
+  background: linear-gradient(135deg, var(--primary), #60a5fa);
+  border-color: transparent;
+  color: var(--text-on-accent);
+}
+
+.detail-sort {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.detail-sort select {
+  padding: 8px 10px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 13px;
+  outline: none;
+}
+
+.detail-toolbar-secondary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.detail-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.detail-chip:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.detail-chip.active {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: rgba(14, 165, 233, 0.12);
+}
+
+@media (max-width: 768px) {
+  .detail-toolbar {
+    padding: 12px 16px 8px;
+  }
+
+  .toolbar-btn {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .detail-sort {
+    font-size: 12px;
+  }
+
+  .detail-sort select {
+    font-size: 13px;
+    padding: 7px 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .detail-toolbar {
+    padding: 10px 12px 8px;
+  }
+
+  .detail-toolbar-primary {
+    gap: 6px;
+  }
+
+  .toolbar-btn {
+    padding: 8px 12px;
+    min-height: 38px;
+    font-size: 12px;
+  }
+
+  .detail-sort-label {
+    display: none;
+  }
+
+  .detail-sort select {
+    min-height: 38px;
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+
+  .detail-chip {
+    padding: 7px 10px;
+    min-height: 34px;
+    font-size: 12px;
+  }
 }
 
 .detail-track-section {
@@ -1766,7 +2296,7 @@ const formatDate = (dateString) => {
 }
 
 .track-item:hover {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: var(--surface-2);
 }
 
 .track-item.active {
@@ -1794,7 +2324,7 @@ const formatDate = (dateString) => {
   padding: 4px 12px;
   font-size: 13px;
   color: var(--text-secondary);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--surface-3);
   margin-bottom: 4px;
 }
 
@@ -1917,7 +2447,7 @@ const formatDate = (dateString) => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: var(--overlay-backdrop);
   backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
@@ -1936,11 +2466,7 @@ const formatDate = (dateString) => {
 }
 
 .modal {
-  background: linear-gradient(
-    145deg,
-    rgba(30, 41, 59, 0.98),
-    rgba(15, 23, 42, 0.98)
-  );
+  background: var(--panel-bg-strong);
   border-radius: 20px;
   padding: 36px;
   width: 440px;
@@ -1975,7 +2501,7 @@ const formatDate = (dateString) => {
   padding: 16px 20px;
   border-radius: 12px;
   border: 1px solid rgba(14, 165, 233, 0.3);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
   color: var(--text-primary);
   font-size: 15px;
   outline: none;
@@ -1986,13 +2512,13 @@ const formatDate = (dateString) => {
 
 .input:focus {
   border-color: var(--primary);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-3);
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
 }
 
 .input::placeholder {
   color: var(--text-muted);
-  opacity: 0.7;
+  opacity: 0.9;
 }
 
 .modal-actions {
@@ -2037,8 +2563,8 @@ const formatDate = (dateString) => {
   align-items: center;
   padding: 10px 20px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--surface-hover);
+  background: var(--surface-3);
   color: var(--text-primary);
   cursor: pointer;
   transition: all 0.2s;
@@ -2047,7 +2573,7 @@ const formatDate = (dateString) => {
 }
 
 .batch-select-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--surface-hover);
 }
 
 .batch-actions {
@@ -2061,9 +2587,9 @@ const formatDate = (dateString) => {
 
 .btn-outline {
   padding: 6px 16px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-3);
   color: var(--text-primary);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--surface-hover);
   border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
@@ -2072,7 +2598,7 @@ const formatDate = (dateString) => {
 }
 
 .btn-outline:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--surface-hover);
 }
 
 .btn-outline:disabled {
@@ -2121,7 +2647,7 @@ const formatDate = (dateString) => {
   overflow-y: auto;
   margin-bottom: 20px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--surface-2);
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
@@ -2137,7 +2663,7 @@ const formatDate = (dateString) => {
   padding: 14px 20px;
   cursor: pointer;
   transition: all 0.2s;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid var(--surface-2);
 }
 
 .playlist-select-item:hover {
@@ -2175,7 +2701,7 @@ const formatDate = (dateString) => {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--overlay-backdrop);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
@@ -2184,11 +2710,11 @@ const formatDate = (dateString) => {
 }
 
 .add-to-playlist-modal {
-  background: rgba(30, 41, 59, 0.95);
+  background: var(--panel-bg);
   backdrop-filter: blur(20px);
   border-radius: 20px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--surface-3);
   width: 400px;
   max-width: 90%;
   max-height: 80vh;
@@ -2202,7 +2728,7 @@ const formatDate = (dateString) => {
   justify-content: space-between;
   align-items: center;
   padding: 20px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .modal-header h4 {
@@ -2217,7 +2743,7 @@ const formatDate = (dateString) => {
   height: 32px;
   border-radius: 50%;
   border: none;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -2227,7 +2753,7 @@ const formatDate = (dateString) => {
 }
 
 .close-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-3);
   color: var(--text-primary);
 }
 
@@ -2259,35 +2785,15 @@ const formatDate = (dateString) => {
   opacity: 0.6;
 }
 
-.playlist-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.playlist-list .playlist-item {
-  padding: 14px 20px;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.playlist-list .playlist-item:hover {
-  background: rgba(14, 165, 233, 0.15);
-  border-color: rgba(14, 165, 233, 0.3);
-}
-
 .playlist-list .playlist-name {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
 .playlist-list .playlist-count {
   font-size: 13px;
   color: var(--text-muted);
-  margin-top: 4px;
+  margin-top: 2px;
 }
 </style>

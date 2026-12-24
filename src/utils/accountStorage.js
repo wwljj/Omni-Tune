@@ -72,11 +72,7 @@ export const readAccountJsonStorage = (
   }
 }
 
-export const writeAccountJsonStorage = (
-  baseKey,
-  value,
-  userId = getCurrentSyncUserId()
-) => {
+export const writeAccountJsonStorage = (baseKey, value, userId = getCurrentSyncUserId()) => {
   if (typeof localStorage === 'undefined') {
     return
   }
@@ -86,20 +82,12 @@ export const writeAccountJsonStorage = (
   scheduleStorageJSONWrite(scopedKey, value)
 }
 
-export const readAccountTextStorage = (
-  baseKey,
-  fallback = '',
-  userId = getCurrentSyncUserId()
-) => {
+export const readAccountTextStorage = (baseKey, fallback = '', userId = getCurrentSyncUserId()) => {
   const rawValue = getRawScopedValue(baseKey, userId)
   return rawValue == null ? fallback : rawValue
 }
 
-export const writeAccountTextStorage = (
-  baseKey,
-  value,
-  userId = getCurrentSyncUserId()
-) => {
+export const writeAccountTextStorage = (baseKey, value, userId = getCurrentSyncUserId()) => {
   if (typeof localStorage === 'undefined') {
     return
   }
@@ -107,10 +95,7 @@ export const writeAccountTextStorage = (
   scheduleStorageWrite(getScopedStorageKey(baseKey, userId), value)
 }
 
-export const removeAccountStorage = (
-  baseKey,
-  userId = getCurrentSyncUserId()
-) => {
+export const removeAccountStorage = (baseKey, userId = getCurrentSyncUserId()) => {
   if (typeof localStorage === 'undefined') {
     return
   }

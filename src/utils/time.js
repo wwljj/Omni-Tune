@@ -22,10 +22,3 @@ export const formatTime = (date) => {
 
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-
-export const formatPlayCount = (count) => {
-  if (!count) return '0'
-  if (count >= 100000000) return `${(count / 100000000).toFixed(1)}亿`
-  if (count >= 10000) return `${(count / 10000).toFixed(1)}万`
-  return count.toString()
-}

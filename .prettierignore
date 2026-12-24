@@ -1,0 +1,7 @@
+node_modules
+dist
+package-lock.json
+public/sw.js
+android
+auto-imports.d.ts
+components.d.ts

@@ -1,4 +1,4 @@
-import { convertTraditionalText } from './chineseText'
+import { convertTraditionalText } from './chineseText.js'
 
 const LINE_TIME_TAG_REGEX = /\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]/g
 const INLINE_WORD_TIME_TAG_REGEX = /<(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?>/g
@@ -17,11 +17,7 @@ const parseTimestampParts = (minutes, seconds, millis = '0') => {
   const parsedSeconds = Number.parseInt(seconds, 10)
   const parsedMillis = Number.parseInt(String(millis).padEnd(3, '0'), 10)
 
-  if (
-    Number.isNaN(parsedMinutes) ||
-    Number.isNaN(parsedSeconds) ||
-    Number.isNaN(parsedMillis)
-  ) {
+  if (Number.isNaN(parsedMinutes) || Number.isNaN(parsedSeconds) || Number.isNaN(parsedMillis)) {
     return null
   }
 
@@ -56,39 +52,109 @@ export const stripLyricTimingTags = (text = '') => {
 }
 
 export const parseSyncedLyricsContent = (lrcContent = '') => {
-  if (!lrcContent) {
-    return []
+  const { lines } = parseLrcWithTranslation(lrcContent)
+  return lines
+}
+
+// 把译文行按时间戳对齐到原文行：先精确匹配，再最近邻（±300ms）兜底，每行译文只用一次
+const attachTranslationEntries = (lines = [], entries = []) => {
+  if (!Array.isArray(lines) || lines.length === 0 || entries.length === 0) {
+    return lines
   }
 
-  const lines = String(lrcContent)
+  const sortedEntries = [...entries].sort((a, b) => a.time - b.time)
+  const usedIndexes = new Set()
+
+  return lines.map((line) => {
+    if (line.translation) {
+      return line
+    }
+
+    let matchIndex = -1
+    for (let i = 0; i < sortedEntries.length; i += 1) {
+      if (!usedIndexes.has(i) && sortedEntries[i].time === line.time) {
+        matchIndex = i
+        break
+      }
+    }
+
+    if (matchIndex === -1) {
+      let nearestDiff = Infinity
+      sortedEntries.forEach((entry, index) => {
+        if (usedIndexes.has(index)) return
+        const diff = Math.abs(entry.time - line.time)
+        if (diff <= 300 && diff < nearestDiff) {
+          nearestDiff = diff
+          matchIndex = index
+        }
+      })
+    }
+
+    const entry = sortedEntries[matchIndex]
+    if (!entry || !entry.text) {
+      return line
+    }
+
+    usedIndexes.add(matchIndex)
+    return { ...line, translation: entry.text }
+  })
+}
+
+const TRANSLATION_MARKER_REGEX = /^\s*[[【](译|翻译|译文|translation)[\]】]\s*/i
+const isMarkedTranslationText = (text = '') =>
+  TRANSLATION_MARKER_REGEX.test(text) || /^\s*[[【][^\]】]+[\]】]/.test(text)
+const stripTranslationMarkers = (text = '') =>
+  String(text || '')
+    .replace(TRANSLATION_MARKER_REGEX, '')
+    .replace(/^\s*[[【][^\]】]+[\]】]\s*/, '')
+    .trim()
+
+// 解析双语 LRC：译文行形如 [00:12.34][译]译文 或 [00:12.34]【译】译文 / [00:12.34][翻译]译文
+export const parseLrcWithTranslation = (rawContent = '') => {
+  const content = String(rawContent || '')
+  const primaryEntries = []
+  const translationEntries = []
+
+  content
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
+    .forEach((line) => {
+      if (LRC_METADATA_LINE_REGEX.test(line)) return
 
-  const parsedLines = []
+      const text = stripLyricTimingTags(line)
+      if (!text) return
 
-  lines.forEach((line) => {
-    const text = stripLyricTimingTags(line)
-    if (!text) {
-      return
-    }
+      const lineTimes = extractTimesByPattern(line, LINE_TIME_TAG_REGEX)
+      const wordTimes = extractTimesByPattern(line, INLINE_WORD_TIME_TAG_REGEX)
+      const times = lineTimes.length > 0 ? lineTimes : wordTimes.length > 0 ? [wordTimes[0]] : []
+      if (times.length === 0) return
 
-    const lineTimes = extractTimesByPattern(line, LINE_TIME_TAG_REGEX)
-    const wordTimes = extractTimesByPattern(line, INLINE_WORD_TIME_TAG_REGEX)
+      const markedTranslation = isMarkedTranslationText(text)
+      const cleanText = convertTraditionalText(
+        markedTranslation ? stripTranslationMarkers(text) : text
+      )
 
-    if (lineTimes.length > 0) {
-      lineTimes.forEach((time) => {
-        parsedLines.push({ time, text })
+      times.forEach((time) => {
+        if (markedTranslation) {
+          translationEntries.push({ time, text: cleanText })
+        } else {
+          primaryEntries.push({ time, text: cleanText })
+        }
       })
-      return
-    }
+    })
 
-    if (wordTimes.length > 0) {
-      parsedLines.push({ time: wordTimes[0], text })
-    }
-  })
+  if (primaryEntries.length === 0 && translationEntries.length > 0) {
+    // 全是带标记的行（如整段为双语译文），退回普通解析
+    return { lines: normalizeLyricsLines(translationEntries), translations: [] }
+  }
 
-  return normalizeLyricsLines(parsedLines)
+  const alignedLines = attachTranslationEntries(
+    normalizeLyricsLines(primaryEntries),
+    translationEntries
+  )
+
+  return { lines: alignedLines, translations: translationEntries }
 }
 
 export const normalizeLyricsLines = (lines = [], { fallbackStepMs = 5000 } = {}) => {
@@ -99,15 +165,14 @@ export const normalizeLyricsLines = (lines = [], { fallbackStepMs = 5000 } = {})
   return lines
     .map((line, index) => {
       const sourceText =
-        typeof line === 'string' ? line : (line && typeof line.text === 'string' ? line.text : '')
+        typeof line === 'string' ? line : line && typeof line.text === 'string' ? line.text : ''
       const text = convertTraditionalText(stripLyricTimingTags(sourceText))
 
       if (!text) {
         return null
       }
 
-      const lineTime =
-        typeof line === 'object' && line != null ? Number(line.time) : Number.NaN
+      const lineTime = typeof line === 'object' && line != null ? Number(line.time) : Number.NaN
       let time = Number.isFinite(lineTime) ? lineTime : null
 
       if (time == null) {
@@ -125,9 +190,9 @@ export const normalizeLyricsLines = (lines = [], { fallbackStepMs = 5000 } = {})
         time: Math.max(0, Math.round(time)),
         text,
         translation:
-          typeof line === 'object' && line?.translation
+          typeof line === 'object' && line.translation
             ? convertTraditionalText(line.translation)
-            : line?.translation,
+            : line.translation,
       }
     })
     .filter(Boolean)
@@ -214,10 +279,20 @@ const formatLyricTimestamp = (timeMs = 0) => {
   return `${padTimestamp(minutes)}:${padTimestamp(seconds)}.${padTimestamp(hundredths)}`
 }
 
-export const buildSyncedLyricsContent = (lines = []) =>
-  normalizeLyricsLines(lines)
-    .map((line) => `[${formatLyricTimestamp(line.time)}]${line.text}`)
-    .join('\n')
+export const buildSyncedLyricsContent = (lines = [], { includeTranslation = true } = {}) => {
+  const rows = []
+
+  normalizeLyricsLines(lines).forEach((line) => {
+    const timestamp = formatLyricTimestamp(line.time)
+    rows.push(`[${timestamp}]${line.text}`)
+
+    if (includeTranslation && line.translation) {
+      rows.push(`[${timestamp}][译]${line.translation}`)
+    }
+  })
+
+  return rows.join('\n')
+}
 
 const organizePlainLyricsText = (sourceText = '') => {
   const normalizedText = normalizeSourceText(sourceText)
@@ -310,6 +385,7 @@ export const organizeImportedLrcText = (sourceText = '') => {
 
   const rawLines = normalizedText.split('\n')
   const timedEntries = []
+  const translationEntries = []
   const untimedLines = []
   let currentTimedEntry = null
   let removedLineCount = 0
@@ -339,9 +415,25 @@ export const organizeImportedLrcText = (sourceText = '') => {
 
     if (hasTimingTag(trimmedLine)) {
       flushCurrentTimedEntry()
+      const taggedText = cleanLyricTextLine(stripLyricTimingTags(trimmedLine))
+
+      if (TRANSLATION_MARKER_REGEX.test(taggedText)) {
+        const translationText = cleanLyricTextLine(stripTranslationMarkers(taggedText))
+        if (translationText) {
+          const lineTimes = extractTimesByPattern(trimmedLine, LINE_TIME_TAG_REGEX)
+          const wordTimes = extractTimesByPattern(trimmedLine, INLINE_WORD_TIME_TAG_REGEX)
+          const times =
+            lineTimes.length > 0 ? lineTimes : wordTimes.length > 0 ? [wordTimes[0]] : []
+          times.forEach((time) => {
+            translationEntries.push({ time, text: translationText })
+          })
+        }
+        return
+      }
+
       currentTimedEntry = {
         sourceLine: trimmedLine,
-        text: cleanLyricTextLine(stripLyricTimingTags(trimmedLine)),
+        text: taggedText,
       }
       return
     }
@@ -410,17 +502,19 @@ export const organizeImportedLrcText = (sourceText = '') => {
   const seenKeys = new Set()
   let removedDuplicateCount = 0
 
-  normalizeLyricsLines(parsedLines).forEach((line) => {
-    const lineKey = `${line.time}__${line.text}`
+  attachTranslationEntries(normalizeLyricsLines(parsedLines), translationEntries).forEach(
+    (line) => {
+      const lineKey = `${line.time}__${line.text}__${line.translation || ''}`
 
-    if (seenKeys.has(lineKey)) {
-      removedDuplicateCount += 1
-      return
+      if (seenKeys.has(lineKey)) {
+        removedDuplicateCount += 1
+        return
+      }
+
+      seenKeys.add(lineKey)
+      dedupedLines.push(line)
     }
-
-    seenKeys.add(lineKey)
-    dedupedLines.push(line)
-  })
+  )
 
   const nextText = buildSyncedLyricsContent(dedupedLines)
 

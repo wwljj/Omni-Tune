@@ -1,63 +1,58 @@
 <template>
   <Teleport to="body">
-    <div class="modal-overlay"
-         @click="emit('close')">
-      <div class="modal-container"
-           @click.stop>
+    <div class="modal-overlay" @click="emit('close')">
+      <div
+        class="modal-container"
+        role="dialog"
+        aria-modal="true"
+        aria-label="编辑歌词"
+        @click.stop
+      >
         <div class="modal-header">
           <div class="modal-title-group">
             <h3>导入 LRC 歌词</h3>
             <p class="modal-subtitle">{{ trackTitle || '当前歌曲' }}</p>
           </div>
-          <button class="close-btn"
-                  @click="emit('close')"
-                  title="关闭">
-            <Icon icon="mdi:close"
-                  width="20"
-                  height="20" />
+          <button class="close-btn" @click="emit('close')" title="关闭" aria-label="关闭">
+            <Icon icon="mdi:close" width="20" height="20" />
           </button>
         </div>
 
         <div class="modal-body">
           <div class="helper-row">
-            <button class="secondary-btn"
-                    @click="triggerLrcImport">
-              导入 LRC 文件
-            </button>
-            <button class="secondary-btn"
-                    @click="applyOrganizedLrc">
-              智能整理歌词
-            </button>
-            <button v-if="hasExistingLyrics"
-                    class="secondary-btn"
-                    @click="fillLrcFromExistingLyrics">
+            <button class="secondary-btn" @click="triggerLrcImport">导入 LRC 文件</button>
+            <button class="secondary-btn" @click="applyOrganizedLrc">智能整理歌词</button>
+            <button
+              v-if="hasExistingLyrics"
+              class="secondary-btn"
+              @click="fillLrcFromExistingLyrics"
+            >
               载入当前歌词
             </button>
-            <input ref="lrcInputRef"
-                   type="file"
-                   accept=".lrc,.txt,text/plain"
-                   class="hidden-input"
-                   @change="handleLrcFileChange" />
+            <input
+              ref="lrcInputRef"
+              type="file"
+              accept=".lrc,.txt,text/plain"
+              class="hidden-input"
+              @change="handleLrcFileChange"
+            />
           </div>
 
           <p class="mode-hint">
-            支持直接粘贴带时间标签的 LRC 内容，或导入 `.lrc/.txt` 文件。保存后会自动缓存，同名歌曲下次可直接复用。智能整理会自动清理空行、重复句和头尾说明。
+            支持直接粘贴带时间标签的 LRC 内容，或导入 `.lrc/.txt`
+            文件。保存后会自动缓存，同名歌曲下次可直接复用。智能整理会自动清理空行、重复句和头尾说明。
           </p>
 
-          <textarea v-model="lrcText"
-                    class="lyrics-textarea"
-                    placeholder="[00:12.34]第一句歌词&#10;[00:16.80]第二句歌词" />
+          <textarea
+            v-model="lrcText"
+            class="lyrics-textarea"
+            placeholder="[00:12.34]第一句歌词&#10;[00:16.80]第二句歌词"
+          />
         </div>
 
         <div class="modal-footer">
-          <button class="footer-btn secondary"
-                  @click="emit('close')">
-            取消
-          </button>
-          <button class="footer-btn primary"
-                  @click="handleSave">
-            保存歌词
-          </button>
+          <button class="footer-btn secondary" @click="emit('close')">取消</button>
+          <button class="footer-btn primary" @click="handleSave">保存歌词</button>
         </div>
       </div>
     </div>
@@ -65,8 +60,8 @@
 </template>
 
 <script setup>
-import { computed, ref, Teleport } from 'vue'
-import { Icon } from '@iconify/vue'
+import { computed, ref } from 'vue'
+import { Icon } from '@iconify/vue/offline'
 import { convertTraditionalText } from '../utils/chineseText'
 import {
   buildSyncedLyricsContent as buildLrcFromLines,
@@ -92,9 +87,7 @@ const emit = defineEmits(['close', 'save'])
 const lrcInputRef = ref(null)
 const lrcText = ref('')
 
-const normalizedExistingLyrics = computed(() =>
-  normalizeLyricsLines(props.existingLyrics)
-)
+const normalizedExistingLyrics = computed(() => normalizeLyricsLines(props.existingLyrics))
 const hasExistingLyrics = computed(() => normalizedExistingLyrics.value.length > 0)
 
 const fillLrcFromExistingLyrics = () => {
@@ -213,9 +206,7 @@ const handleSave = () => {
   }
 
   const parsedLyrics = buildManualLyricsPayload(
-    organizedResult.lines.length > 0
-      ? organizedResult.lines
-      : parseSyncedLyricsContent(rawLrcText)
+    organizedResult.lines.length > 0 ? organizedResult.lines : parseSyncedLyricsContent(rawLrcText)
   )
 
   if (parsedLyrics.length === 0) {
@@ -252,8 +243,8 @@ if (hasExistingLyrics.value) {
   max-height: min(88vh, 900px);
   display: flex;
   flex-direction: column;
-  background: rgba(15, 23, 42, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--panel-bg-strong);
+  border: 1px solid var(--surface-3);
   border-radius: 24px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
   overflow: hidden;
@@ -265,7 +256,7 @@ if (hasExistingLyrics.value) {
   justify-content: space-between;
   gap: 16px;
   padding: 20px 24px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .modal-title-group h3 {
@@ -288,7 +279,7 @@ if (hasExistingLyrics.value) {
   justify-content: center;
   border: none;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--surface-2);
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -314,9 +305,9 @@ if (hasExistingLyrics.value) {
 .secondary-btn,
 .footer-btn {
   padding: 10px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--surface-3);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
   color: var(--text-primary);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -324,7 +315,7 @@ if (hasExistingLyrics.value) {
 
 .secondary-btn:hover,
 .footer-btn.secondary:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-3);
 }
 
 .secondary-btn:disabled,
@@ -345,7 +336,7 @@ if (hasExistingLyrics.value) {
   min-height: 320px;
   margin-top: 16px;
   padding: 16px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--surface-3);
   border-radius: 18px;
   background: rgba(2, 6, 23, 0.5);
   color: var(--text-primary);

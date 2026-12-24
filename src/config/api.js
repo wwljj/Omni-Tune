@@ -1,3 +1,6 @@
+import { isIOSNavigator, isMobileNavigator } from '../utils/deviceDetect'
+import { isLoopbackUrl, resolveServerStreamUrl } from '../utils/streamUrl'
+
 const DEFAULT_API_BASE_URL = '/api'
 
 const trimTrailingSlash = (value) => value.replace(/\/+$/, '')
@@ -51,11 +54,13 @@ const getAssetBaseOrigin = () => {
 }
 
 export const isMobileDevice = () => {
-  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+  if (typeof navigator === 'undefined') return false
+  return isMobileNavigator(navigator)
 }
 
 export const isIOSDevice = () => {
-  return /iPhone|iPad|iPod/i.test(navigator.userAgent)
+  if (typeof navigator === 'undefined') return false
+  return isIOSNavigator(navigator)
 }
 
 const shouldForceImageProxy = () => {
@@ -73,7 +78,7 @@ export const getImageProxyUrl = (imageUrl) => {
   if (imageUrl.includes('localhost') || imageUrl.includes('127.0.0.1')) {
     return imageUrl
   }
-  
+
   let fullUrl = imageUrl
   if (imageUrl.startsWith('//')) {
     fullUrl = 'https:' + imageUrl
@@ -94,10 +99,12 @@ export const getAudioProxyUrl = (audioUrl, options = {}) => {
   if (audioUrl.startsWith('blob:') || audioUrl.startsWith('data:')) {
     return audioUrl
   }
-  if (audioUrl.includes('localhost') || audioUrl.includes('127.0.0.1')) {
-    return audioUrl
+  if (isLoopbackUrl(audioUrl)) {
+    // 服务端在代理后可能返回 http://localhost:3001/... 这类只在本机可达的地址
+    // 还原为相对路径走同源/接口域名，避免手机端直接请求 localhost
+    return resolveServerStreamUrl(audioUrl, API_BASE_URL)
   }
-  
+
   let fullUrl = audioUrl
   if (audioUrl.startsWith('//')) {
     fullUrl = 'https:' + audioUrl

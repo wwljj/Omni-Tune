@@ -1,164 +1,207 @@
 <template>
   <div class="cloud-panel">
-    <div class="panel-toolbar">
+    <PlaybackToolbar
+      v-if="cloudTracks.length > 0"
+      :model-value="sortMode"
+      :track-count="cloudTracks.length"
+      @update:model-value="handleSortModeChange"
+      @play-all="playAll"
+      @shuffle="handleShufflePlay"
+    >
+      <span class="panel-summary">共 {{ cloudTracks.length }} 首</span>
+      <button
+        class="toolbar-chip"
+        type="button"
+        @click="triggerCloudUpload"
+        :disabled="!isLoggedIn || isUploading"
+      >
+        <Icon icon="mdi:cloud-upload" width="16" height="16" />
+        <span>{{ isUploading ? '上传中…' : '添加云端' }}</span>
+      </button>
+      <button
+        class="toolbar-chip"
+        type="button"
+        :class="{ active: isBatchMode }"
+        @click="toggleBatchMode"
+      >
+        <Icon
+          :icon="isBatchMode ? 'mdi:close' : 'mdi:checkbox-multiple-marked-outline'"
+          width="16"
+          height="16"
+        />
+        <span>{{ isBatchMode ? '取消选择' : '批量选择' }}</span>
+      </button>
+    </PlaybackToolbar>
+
+    <transition name="fade">
+      <div v-if="isBatchMode && cloudTracks.length > 0" class="batch-actions">
+        <button class="toolbar-chip" type="button" @click="toggleAllCloudTracks">
+          {{ allCloudTracksSelected ? '取消全选' : '全选' }}
+        </button>
+        <button
+          class="toolbar-chip"
+          type="button"
+          :disabled="selectedCloudTrackCount === 0"
+          @click="batchDeleteCloudTracks"
+        >
+          删除
+        </button>
+        <button
+          class="toolbar-chip"
+          type="button"
+          :disabled="selectedCloudTrackCount === 0"
+          @click="batchAddToPlaylist"
+        >
+          添加到歌单
+        </button>
+      </div>
+    </transition>
+
+    <div v-if="cloudTracks.length === 0 && isLoggedIn" class="panel-toolbar">
       <div class="spacer"></div>
       <div class="toolbar-actions">
-        <button class="toolbar-btn toolbar-btn-outline"
-                @click="triggerCloudUpload"
-                :disabled="!isLoggedIn || isUploading">
-          {{ isUploading ? '上传中…' : '添加云端' }}
+        <button
+          class="toolbar-chip"
+          type="button"
+          @click="triggerCloudUpload"
+          :disabled="!isLoggedIn || isUploading"
+        >
+          <Icon icon="mdi:cloud-upload" width="16" height="16" />
+          <span>{{ isUploading ? '上传中…' : '添加云端' }}</span>
         </button>
-        <button v-if="cloudTracks.length > 0"
-                class="toolbar-btn"
-                :class="{ active: isBatchMode }"
-                @click="toggleBatchMode">
-          {{ isBatchMode ? '取消选择' : '批量选择' }}
-        </button>
-        <transition name="fade">
-          <div v-if="isBatchMode && cloudTracks.length > 0"
-               class="toolbar-batch-actions">
-            <button class="toolbar-btn toolbar-btn-outline"
-                    @click="toggleAllCloudTracks">
-              {{ allCloudTracksSelected ? '取消全选' : '全选' }}
-            </button>
-            <button class="toolbar-btn toolbar-btn-outline"
-                    :disabled="selectedCloudTrackCount === 0"
-                    @click="batchDeleteCloudTracks">
-              删除
-            </button>
-            <button class="toolbar-btn toolbar-btn-outline"
-                    :disabled="selectedCloudTrackCount === 0"
-                    @click="batchAddToPlaylist">
-              添加到歌单
-            </button>
-          </div>
-        </transition>
       </div>
     </div>
 
-    <input ref="fileInput"
-           type="file"
-           accept="audio/*,.mp3,.flac,.wav,.ogg,.m4a,.aac,.wma,.mp4"
-           multiple
-           style="display: none"
-           @change="handleFileSelect" />
+    <input
+      ref="fileInput"
+      type="file"
+      accept="audio/*,.mp3,.flac,.wav,.ogg,.m4a,.aac,.wma,.mp4"
+      multiple
+      style="display: none"
+      @change="handleFileSelect"
+    />
 
-    <div v-if="isUploading"
-         class="cloud-status">
+    <div v-if="isUploading" class="cloud-status">
       正在上传 {{ uploadLabel }}{{ uploadProgress > 0 ? ` · ${uploadProgress}%` : '' }}
     </div>
 
-    <div v-if="!isLoggedIn"
-         class="empty-state">
-      <Icon icon="mdi:cloud-lock-outline"
-            width="64"
-            height="64"
-            class="empty-icon" />
+    <div v-if="!isLoggedIn" class="empty-state">
+      <Icon icon="mdi:cloud-lock-outline" width="64" height="64" class="empty-icon" />
       <p>登录后可使用云端音乐</p>
       <p class="hint">上传后的音频会保存到服务器，同账号可跨设备播放。</p>
     </div>
 
     <template v-else>
-      <div v-if="cloudTracks.length > 0"
-           class="list-header">
-        <div v-if="isBatchMode"
-             class="header-select">选择</div>
+      <div v-if="cloudTracks.length > 0" class="list-header">
+        <div v-if="isBatchMode" class="header-select">选择</div>
         <div class="header-song">歌曲</div>
         <div class="header-artist">作者</div>
         <div class="header-actions">操作</div>
       </div>
 
-      <div class="cloud-content"
-           ref="cloudContentRef"
-           @scroll="handleCloudContentScroll"
-           @mousemove="handleCloudContentMouseMove"
-           @mouseup="finishCloudTrackDragSort"
-           @mouseleave="finishCloudTrackDragSort"
-           @touchmove="handleCloudContentTouchMove"
-           @touchend="finishCloudTrackDragSort"
-           @touchcancel="finishCloudTrackDragSort">
-        <div v-if="isLoading"
-             class="empty-state">
-          <Icon icon="mdi:cloud-sync-outline"
-                width="64"
-                height="64"
-                class="empty-icon" />
+      <div
+        class="cloud-content"
+        ref="cloudContentRef"
+        @scroll="handleCloudContentScroll"
+        @mousemove="handleCloudContentMouseMove"
+        @mouseup="finishCloudTrackDragSort"
+        @mouseleave="finishCloudTrackDragSort"
+        @touchmove="handleCloudContentTouchMove"
+        @touchend="finishCloudTrackDragSort"
+        @touchcancel="finishCloudTrackDragSort"
+      >
+        <div v-if="isLoading" class="empty-state">
+          <Icon icon="mdi:cloud-sync-outline" width="64" height="64" class="empty-icon" />
           <p>正在加载云端音乐…</p>
         </div>
 
-        <div v-else-if="cloudTracks.length === 0"
-             class="empty-state">
-          <Icon icon="mdi:cloud-music-outline"
-                width="64"
-                height="64"
-                class="empty-icon" />
+        <div v-else-if="cloudTracks.length === 0" class="empty-state">
+          <Icon icon="mdi:cloud-outline" width="64" height="64" class="empty-icon" />
           <p>暂无云端音乐</p>
           <p class="hint">上传后，同账号可在其他设备直接播放。</p>
         </div>
 
-        <div v-else
-             class="tracks-list"
-             ref="cloudTrackListRef">
-          <div v-if="shouldVirtualizeCloudTracks"
-               class="track-virtual-spacer"
-               :style="{ height: `${topCloudTrackSpacerHeight}px` }"></div>
-          <div v-for="(track, index) in renderedCloudTracks"
-               :key="track.id"
-               class="track-item"
-               :class="{
-                 active: audioStore.currentAudio?.id === track.id,
-                 selected: selectedCloudTrackIdSet.has(track.id),
-                 'sort-dragging': isCloudDragSortMode && cloudDragSortIndex === index,
-                 'sort-over': isCloudDragSortMode && cloudOverSortIndex === index && cloudDragSortIndex !== null,
-               }"
-               @mousedown="handleCloudTrackDragStart(getRenderedCloudTrackIndex(index), $event)"
-               @touchstart="handleCloudTrackDragStart(getRenderedCloudTrackIndex(index), $event)"
-               @click="!hasTriggeredCloudDrag && handleTrackClick(track)">
-            <label v-if="isBatchMode"
-                   class="track-select"
-                   @click.stop>
-              <input type="checkbox"
-                     :checked="selectedCloudTrackIdSet.has(track.id)"
-                     @change="toggleCloudTrackSelection(track.id)" />
+        <div v-else class="tracks-list" ref="cloudTrackListRef">
+          <div
+            v-if="shouldVirtualizeCloudTracks"
+            class="track-virtual-spacer"
+            :style="{ height: `${topCloudTrackSpacerHeight}px` }"
+          ></div>
+          <div
+            v-for="(track, index) in renderedCloudTracks"
+            :key="track.id"
+            class="track-item"
+            :class="{
+              active: audioStore.currentAudio?.id === track.id,
+              selected: selectedCloudTrackIdSet.has(track.id),
+              'sort-dragging': isCloudDragSortMode && cloudDragSortIndex === index,
+              'sort-over':
+                isCloudDragSortMode && cloudOverSortIndex === index && cloudDragSortIndex !== null,
+            }"
+            @mousedown="handleCloudTrackDragStart(getRenderedCloudTrackIndex(index), $event)"
+            @touchstart="handleCloudTrackDragStart(getRenderedCloudTrackIndex(index), $event)"
+            @click="!hasTriggeredCloudDrag && handleTrackClick(track)"
+          >
+            <label v-if="isBatchMode" class="track-select" @click.stop>
+              <input
+                type="checkbox"
+                :checked="selectedCloudTrackIdSet.has(track.id)"
+                @change="toggleCloudTrackSelection(track.id)"
+              />
             </label>
             <div class="track-info">
               <div class="track-title-row">
-                <HighlightedText class="track-title"
-                                 :title="track.title"
-                                 :text="track.title"
-                                 :keyword="searchKeyword" />
+                <HighlightedText
+                  class="track-title"
+                  :title="track.title"
+                  :text="track.title"
+                  :keyword="searchKeyword"
+                />
                 <span class="cloud-badge">云端</span>
               </div>
-              <div v-if="getPlaybackStatusLabel(track)"
-                   :title="getPlaybackStatusTitle(track)"
-                   :class="['track-playback-status', getPlaybackStatusTone(track)]">
+              <div
+                v-if="getPlaybackStatusLabel(track)"
+                :title="getPlaybackStatusTitle(track)"
+                :class="['track-playback-status', getPlaybackStatusTone(track)]"
+              >
                 {{ getPlaybackStatusLabel(track) }}
               </div>
             </div>
 
             <div class="track-artist-cell">
-              <HighlightedText class="track-artist"
-                               :title="track.artist || '云端音乐'"
-                               :text="track.artist || '云端音乐'"
-                               :keyword="searchKeyword" />
+              <HighlightedText
+                class="track-artist"
+                :title="track.artist || '云端音乐'"
+                :text="track.artist || '云端音乐'"
+                :keyword="searchKeyword"
+              />
             </div>
 
             <div class="track-actions">
-              <button class="action-btn favorite-btn"
-                      :class="{ active: isFavorite(track.id) }"
-                      :title="isFavorite(track.id) ? '取消收藏' : '收藏'"
-                      @click.stop="toggleFavorite(track)">
-                <Icon :icon="isFavorite(track.id) ? 'mdi:heart' : 'mdi:heart-outline'"
-                      width="18"
-                      height="18" />
+              <button
+                class="action-btn favorite-btn"
+                :class="{ active: isFavorite(track.id) }"
+                :title="isFavorite(track.id) ? '取消收藏' : '收藏'"
+                :aria-label="isFavorite(track.id) ? '取消收藏' : '收藏'"
+                @click.stop="toggleFavorite(track)"
+              >
+                <Icon
+                  :icon="isFavorite(track.id) ? 'mdi:heart' : 'mdi:heart-outline'"
+                  width="18"
+                  height="18"
+                />
               </button>
-              <TrackActionMenu :items="getCloudMenuItems(track)"
-                               @select="(action) => handleMenuSelect(track, action)" />
+              <TrackActionMenu
+                :items="getCloudMenuItems(track)"
+                @select="(action) => handleMenuSelect(track, action)"
+              />
             </div>
           </div>
-          <div v-if="shouldVirtualizeCloudTracks"
-               class="track-virtual-spacer"
-               :style="{ height: `${bottomCloudTrackSpacerHeight}px` }"></div>
+          <div
+            v-if="shouldVirtualizeCloudTracks"
+            class="track-virtual-spacer"
+            :style="{ height: `${bottomCloudTrackSpacerHeight}px` }"
+          ></div>
         </div>
       </div>
     </template>
@@ -167,25 +210,22 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, inject, nextTick, watch } from 'vue'
-import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue/offline'
 import { useAudioStore } from '../stores/audio'
-import {
-  toastError,
-  toastInfo,
-  toastSuccess,
-  toastWarning,
-} from '../utils/toast'
+import { toastError, toastInfo, toastSuccess, toastWarning } from '../utils/toast'
 import HighlightedText from './HighlightedText.vue'
 import TrackActionMenu from './TrackActionMenu.vue'
+import PlaybackToolbar from './PlaybackToolbar.vue'
 import { useSearchHighlight } from '../composables/useSearchHighlight'
 import { useTrackActions } from '../composables/useTrackActions'
+import { useDragSort } from '../composables/useDragSort'
+import { useVirtualList } from '../composables/useVirtualList'
 import cloudMusicApi from '../api/cloudMusic'
-import {
-  readScopedStorageItem,
-  writeScopedStorageItem,
-} from '../utils/syncData'
+import { readScopedStorageItem, writeScopedStorageItem } from '../utils/syncData'
 import { readStoredUserInfo } from '../utils/userInfoStorage'
 import { getTrackContentKey } from '../utils/trackIdentity'
+import { shuffleTracks, sortTracks } from '../utils/trackSort'
+import { usePlaybackSortOrder } from '../composables/usePlaybackSortOrder'
 import {
   getPlaybackNormalizationLabel,
   getPlaybackNormalizationTone,
@@ -202,6 +242,10 @@ const { addToQueue, addToQueueNext, addToPlaylist } = useTrackActions({
 
 const fileInput = ref(null)
 const cloudTracks = ref([])
+const sortMode = ref('default')
+const sortedCloudTracks = computed(() =>
+  sortMode.value === 'default' ? cloudTracks.value : sortTracks(cloudTracks.value, sortMode.value)
+)
 const isLoading = ref(false)
 const isUploading = ref(false)
 const uploadProgress = ref(0)
@@ -211,24 +255,45 @@ const selectedCloudTrackIds = ref([])
 const isBatchMode = ref(false)
 const cloudContentRef = ref(null)
 const cloudTrackListRef = ref(null)
-const cloudScrollTop = ref(0)
-const cloudViewportHeight = ref(345)
 let cloudTracksSnapshot = ''
-let cloudContentResizeObserver = null
 let cloudNormalizationTimer = null
-const cloudLongPressTimer = ref(null)
-const isCloudDragSortMode = ref(false)
-const cloudDragSortIndex = ref(null)
-const cloudOverSortIndex = ref(null)
-const hasTriggeredCloudDrag = ref(false)
-const cloudDragStartY = ref(0)
-const cloudDragStartX = ref(0)
-const isCoarsePointer =
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(pointer: coarse)').matches
-const CLOUD_DRAG_THRESHOLD = isCoarsePointer ? 18 : 10
-const CLOUD_LONG_PRESS_DELAY_MS = isCoarsePointer ? 650 : 500
+const {
+  isDragSortMode: isCloudDragSortMode,
+  dragSortIndex: cloudDragSortIndex,
+  overSortIndex: cloudOverSortIndex,
+  hasTriggeredDrag: hasTriggeredCloudDrag,
+  handleDragSortMouseDown: handleCloudTrackDragStart,
+  handleContainerMouseMove: handleCloudContentMouseMove,
+  handleContainerTouchMove: handleCloudContentTouchMove,
+  handleContainerMouseUp: finishCloudTrackDragSort,
+  resetDragState: resetCloudTrackDragSort,
+} = useDragSort({
+  containerRef: cloudTrackListRef,
+  itemSelector: '.track-item',
+  interactiveSelector:
+    'button, a, input, textarea, select, label, [data-no-drag-sort], .track-select, .track-actions',
+  canStart: () => sortMode.value === 'default' && !isBatchMode.value,
+  live: true,
+  setCursor: true,
+  triggerOnLongPress: true,
+  onLiveReorder: (fromIndex, toIndex) => {
+    const nextTracks = [...cloudTracks.value]
+    const [draggedTrack] = nextTracks.splice(fromIndex, 1)
+    if (!draggedTrack) {
+      return
+    }
+    nextTracks.splice(toIndex, 0, draggedTrack)
+    cloudTracks.value = nextTracks
+    cloudTracksSnapshot = createCloudTracksSnapshot(nextTracks)
+  },
+  onDragEnd: () => {
+    if (!cloudTracks.value) {
+      return
+    }
+    persistCloudTrackOrder()
+    cloudMusicApi.setListCache(cloudTracks.value)
+  },
+})
 const CLOUD_TRACK_ROW_HEIGHT = 68
 const CLOUD_TRACK_OVERSCAN = 6
 const CLOUD_TRACK_VIRTUALIZATION_THRESHOLD = 40
@@ -264,92 +329,49 @@ const isLoggedIn = computed(() => {
   return Boolean(user?.uid || user?.mid || user?.id)
 })
 
-const selectedCloudTrackCount = computed(
-  () => selectedCloudTrackIds.value.length
-)
-const selectedCloudTrackIdSet = computed(
-  () => new Set(selectedCloudTrackIds.value)
-)
+const selectedCloudTrackCount = computed(() => selectedCloudTrackIds.value.length)
+const selectedCloudTrackIdSet = computed(() => new Set(selectedCloudTrackIds.value))
 
 const selectedCloudTracks = computed(() =>
-  cloudTracks.value.filter((track) =>
-    selectedCloudTrackIdSet.value.has(track.id)
-  )
+  cloudTracks.value.filter((track) => selectedCloudTrackIdSet.value.has(track.id))
 )
 
 const allCloudTracksSelected = computed(() => {
   return (
-    cloudTracks.value.length > 0 &&
-    selectedCloudTrackIds.value.length === cloudTracks.value.length
+    cloudTracks.value.length > 0 && selectedCloudTrackIds.value.length === cloudTracks.value.length
   )
 })
 
 const shouldVirtualizeCloudTracks = computed(
   () =>
+    sortMode.value === 'default' &&
     !isCloudDragSortMode.value &&
     cloudTracks.value.length > CLOUD_TRACK_VIRTUALIZATION_THRESHOLD
 )
 
-const visibleCloudTrackRange = computed(() => {
-  if (!shouldVirtualizeCloudTracks.value) {
-    return {
-      start: 0,
-      end: cloudTracks.value.length,
-    }
-  }
-
-  const visibleCount = Math.max(
-    Math.ceil(cloudViewportHeight.value / CLOUD_TRACK_ROW_HEIGHT),
-    1
-  )
-  const start = Math.max(
-    Math.floor(cloudScrollTop.value / CLOUD_TRACK_ROW_HEIGHT) -
-      CLOUD_TRACK_OVERSCAN,
-    0
-  )
-  const end = Math.min(
-    start + visibleCount + CLOUD_TRACK_OVERSCAN * 2,
-    cloudTracks.value.length
-  )
-
-  return { start, end }
+const {
+  range: visibleCloudTrackRange,
+  visibleItems: renderedCloudTracks,
+  topSpacerHeight: topCloudTrackSpacerHeight,
+  bottomSpacerHeight: bottomCloudTrackSpacerHeight,
+  handleScroll: handleCloudContentScroll,
+  resetScroll: resetCloudScroll,
+  measureViewport,
+} = useVirtualList({
+  items: sortedCloudTracks,
+  rowHeight: CLOUD_TRACK_ROW_HEIGHT,
+  containerRef: cloudContentRef,
+  enabled: shouldVirtualizeCloudTracks,
+  overscan: CLOUD_TRACK_OVERSCAN,
+  defaultViewportHeight: 345,
 })
 
-const visibleCloudTracks = computed(() =>
-  cloudTracks.value.slice(
-    visibleCloudTrackRange.value.start,
-    visibleCloudTrackRange.value.end
-  )
-)
-
-const renderedCloudTracks = computed(() =>
-  shouldVirtualizeCloudTracks.value
-    ? visibleCloudTracks.value
-    : cloudTracks.value
-)
+const syncCloudViewport = () => {
+  measureViewport()
+}
 
 const getRenderedCloudTrackIndex = (index) =>
-  shouldVirtualizeCloudTracks.value
-    ? visibleCloudTrackRange.value.start + index
-    : index
-
-const topCloudTrackSpacerHeight = computed(() =>
-  shouldVirtualizeCloudTracks.value
-    ? visibleCloudTrackRange.value.start * CLOUD_TRACK_ROW_HEIGHT
-    : 0
-)
-
-const bottomCloudTrackSpacerHeight = computed(() => {
-  if (!shouldVirtualizeCloudTracks.value) {
-    return 0
-  }
-
-  return Math.max(
-    (cloudTracks.value.length - visibleCloudTrackRange.value.end) *
-      CLOUD_TRACK_ROW_HEIGHT,
-    0
-  )
-})
+  shouldVirtualizeCloudTracks.value ? visibleCloudTrackRange.value.start + index : index
 
 const dedupeTracksByContent = (tracks = []) => {
   const seen = new Set()
@@ -367,12 +389,7 @@ const dedupeTracksByContent = (tracks = []) => {
 const parseFileName = (fileName) => {
   const nameWithoutExt = fileName.replace(/\.[^/.]+$/, '')
 
-  const patterns = [
-    /^(.+?)\s*-\s*(.+)$/,
-    /^(.+?) - (.+)$/,
-    /^【(.+?)】(.+)$/,
-    /^(.+?)【(.+?)】/,
-  ]
+  const patterns = [/^(.+?)\s*-\s*(.+)$/, /^(.+?) - (.+)$/, /^【(.+?)】(.+)$/, /^(.+?)【(.+?)】/]
 
   for (const pattern of patterns) {
     const match = nameWithoutExt.match(pattern)
@@ -450,10 +467,7 @@ const startCloudNormalizationPolling = () => {
     return
   }
 
-  if (
-    typeof document !== 'undefined' &&
-    document.visibilityState === 'hidden'
-  ) {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
     return
   }
 
@@ -482,8 +496,7 @@ const handleCloudVisibilityChange = () => {
   stopCloudNormalizationPolling()
 }
 
-const getStoredCloudTrackOrder = () =>
-  readScopedStorageItem(CLOUD_MUSIC_ORDER_STORAGE_KEY, [])
+const getStoredCloudTrackOrder = () => readScopedStorageItem(CLOUD_MUSIC_ORDER_STORAGE_KEY, [])
 
 const persistCloudTrackOrder = (tracks = cloudTracks.value) => {
   writeScopedStorageItem(
@@ -532,14 +545,10 @@ const applyStoredCloudTrackOrder = (tracks = []) => {
 
 const applyCloudTracks = (tracks = []) => {
   const normalizedTracks = Array.isArray(tracks)
-    ? applyStoredCloudTrackOrder(
-        tracks.map((track) => normalizeCloudTrack(track))
-      )
+    ? applyStoredCloudTrackOrder(tracks.map((track) => normalizeCloudTrack(track)))
     : []
   const nextSnapshot = createCloudTracksSnapshot(normalizedTracks)
-  const normalizedTrackIdSet = new Set(
-    normalizedTracks.map((track) => track.id)
-  )
+  const normalizedTrackIdSet = new Set(normalizedTracks.map((track) => track.id))
 
   if (nextSnapshot !== cloudTracksSnapshot) {
     cloudTracksSnapshot = nextSnapshot
@@ -561,175 +570,16 @@ const applyCloudTracks = (tracks = []) => {
   }
 
   void nextTick(() => {
-    syncCloudViewport()
     const container = cloudContentRef.value
     if (!container) {
       return
     }
 
-    const maxScrollTop = Math.max(
-      container.scrollHeight - container.clientHeight,
-      0
-    )
+    const maxScrollTop = Math.max(container.scrollHeight - container.clientHeight, 0)
     if (container.scrollTop > maxScrollTop) {
       container.scrollTop = maxScrollTop
     }
-    cloudScrollTop.value = container.scrollTop
   })
-}
-
-const handleCloudContentScroll = (event) => {
-  cloudScrollTop.value = event.target?.scrollTop || 0
-}
-
-const isInteractiveCloudDragTarget = (event) => {
-  const target = event?.target
-  return (
-    typeof Element !== 'undefined' &&
-    target instanceof Element &&
-    Boolean(
-      target.closest(
-        'button, a, input, textarea, select, label, [data-no-drag-sort], .track-select, .track-actions'
-      )
-    )
-  )
-}
-
-const startCloudLongPressTimer = (index) => {
-  cloudLongPressTimer.value = setTimeout(() => {
-    isCloudDragSortMode.value = true
-    cloudDragSortIndex.value = index
-    cloudOverSortIndex.value = index
-    hasTriggeredCloudDrag.value = true
-    document.body.style.cursor = 'grabbing'
-  }, CLOUD_LONG_PRESS_DELAY_MS)
-}
-
-const clearCloudLongPressTimer = () => {
-  if (cloudLongPressTimer.value) {
-    clearTimeout(cloudLongPressTimer.value)
-    cloudLongPressTimer.value = null
-  }
-}
-
-const handleCloudTrackDragStart = (index, event) => {
-  if (isBatchMode.value || isInteractiveCloudDragTarget(event)) {
-    return
-  }
-
-  hasTriggeredCloudDrag.value = false
-  cloudDragStartY.value =
-    event.clientY || (event.touches && event.touches[0].clientY) || 0
-  cloudDragStartX.value =
-    event.clientX || (event.touches && event.touches[0].clientX) || 0
-  startCloudLongPressTimer(index)
-}
-
-const getCloudTrackIndexFromEvent = (clientY) => {
-  if (!cloudTrackListRef.value) {
-    return -1
-  }
-
-  const items = cloudTrackListRef.value.querySelectorAll('.track-item')
-  for (let index = 0; index < items.length; index += 1) {
-    const rect = items[index].getBoundingClientRect()
-    if (clientY >= rect.top && clientY <= rect.bottom) {
-      return index
-    }
-  }
-
-  return -1
-}
-
-const reorderCloudTracks = (targetIndex) => {
-  if (
-    cloudDragSortIndex.value === null ||
-    targetIndex < 0 ||
-    cloudDragSortIndex.value === targetIndex
-  ) {
-    return
-  }
-
-  const nextTracks = [...cloudTracks.value]
-  const [draggedTrack] = nextTracks.splice(cloudDragSortIndex.value, 1)
-  if (!draggedTrack) {
-    return
-  }
-
-  nextTracks.splice(targetIndex, 0, draggedTrack)
-  cloudTracks.value = nextTracks
-  cloudTracksSnapshot = createCloudTracksSnapshot(nextTracks)
-  cloudDragSortIndex.value = targetIndex
-  cloudOverSortIndex.value = targetIndex
-}
-
-const handleCloudContentMouseMove = (event) => {
-  const deltaY = Math.abs(event.clientY - cloudDragStartY.value)
-  const deltaX = Math.abs(event.clientX - cloudDragStartX.value)
-
-  if (
-    !isCloudDragSortMode.value &&
-    deltaY > CLOUD_DRAG_THRESHOLD &&
-    deltaY > deltaX
-  ) {
-    clearCloudLongPressTimer()
-    return
-  }
-
-  if (!isCloudDragSortMode.value || cloudDragSortIndex.value === null) {
-    return
-  }
-
-  event.preventDefault()
-  event.stopPropagation()
-  clearCloudLongPressTimer()
-  reorderCloudTracks(getCloudTrackIndexFromEvent(event.clientY))
-}
-
-const handleCloudContentTouchMove = (event) => {
-  const touch = event.touches?.[0]
-  if (!touch) {
-    return
-  }
-
-  const deltaY = Math.abs(touch.clientY - cloudDragStartY.value)
-  const deltaX = Math.abs(touch.clientX - cloudDragStartX.value)
-
-  if (
-    !isCloudDragSortMode.value &&
-    deltaY > CLOUD_DRAG_THRESHOLD &&
-    deltaY > deltaX
-  ) {
-    clearCloudLongPressTimer()
-    return
-  }
-
-  if (!isCloudDragSortMode.value || cloudDragSortIndex.value === null) {
-    return
-  }
-
-  event.preventDefault()
-  event.stopPropagation()
-  clearCloudLongPressTimer()
-  reorderCloudTracks(getCloudTrackIndexFromEvent(touch.clientY))
-}
-
-const finishCloudTrackDragSort = () => {
-  clearCloudLongPressTimer()
-  if (!isCloudDragSortMode.value) {
-    return
-  }
-
-  isCloudDragSortMode.value = false
-  cloudDragSortIndex.value = null
-  cloudOverSortIndex.value = null
-  document.body.style.cursor = ''
-  persistCloudTrackOrder()
-  cloudMusicApi.setListCache(cloudTracks.value)
-}
-
-const syncCloudViewport = () => {
-  cloudViewportHeight.value = cloudContentRef.value?.clientHeight || 345
 }
 
 const loadCloudTracks = async ({ force = false, silent = false } = {}) => {
@@ -874,8 +724,45 @@ const handleFileSelect = async (event) => {
 }
 
 const playTrack = (track) => {
-  audioStore.setPlaylist(cloudTracks.value)
+  audioStore.setPlaylist(sortedCloudTracks.value)
   audioStore.playAudio(track)
+}
+
+const playAll = () => {
+  const list = sortedCloudTracks.value
+  if (!list.length) {
+    return
+  }
+  audioStore.setPlaylist(list)
+  audioStore.playAudio(list[0])
+}
+
+const handleShufflePlay = () => {
+  const list = shuffleTracks(sortedCloudTracks.value)
+  if (!list.length) {
+    return
+  }
+  audioStore.setPlaylist(list)
+  audioStore.playAudio(list[0])
+}
+
+const { handleSortModeChange: applySortModeChange } = usePlaybackSortOrder(
+  sortMode,
+  (mode) => (mode === 'default' ? cloudTracks.value : sortTracks(cloudTracks.value, mode)),
+  audioStore
+)
+
+const handleSortModeChange = (nextSort) => {
+  if (nextSort === sortMode.value) {
+    return
+  }
+  applySortModeChange(nextSort)
+  resetCloudScroll()
+  void nextTick(() => {
+    if (cloudContentRef.value) {
+      cloudContentRef.value.scrollTop = 0
+    }
+  })
 }
 
 const handleTrackClick = (track) => {
@@ -941,11 +828,7 @@ const batchDeleteCloudTracks = async () => {
     return
   }
 
-  if (
-    !window.confirm(
-      `确定删除选中的 ${selectedCloudTracks.value.length} 首云端音乐吗？`
-    )
-  ) {
+  if (!window.confirm(`确定删除选中的 ${selectedCloudTracks.value.length} 首云端音乐吗？`)) {
     return
   }
 
@@ -965,9 +848,7 @@ const batchDeleteCloudTracks = async () => {
     return
   }
 
-  applyCloudTracks(
-    cloudTracks.value.filter((track) => !deletedIds.has(track.id))
-  )
+  applyCloudTracks(cloudTracks.value.filter((track) => !deletedIds.has(track.id)))
   toastSuccess(`已删除 ${successCount} 首云端音乐`)
 }
 
@@ -993,21 +874,17 @@ const handleMenuSelect = (track, action) => {
   }
 }
 
-const isFavorite = (trackId) =>
-  audioStore.favoriteIdSet.has(trackId)
+const isFavorite = (trackId) => audioStore.favoriteIdSet.has(trackId)
 
 const toggleFavorite = (track) => {
   audioStore.toggleFavorite(track)
 }
 
-const getPlaybackStatusLabel = (track) =>
-  getPlaybackNormalizationLabel(track?.normalizeStatus)
+const getPlaybackStatusLabel = (track) => getPlaybackNormalizationLabel(track?.normalizeStatus)
 
-const getPlaybackStatusTone = (track) =>
-  getPlaybackNormalizationTone(track?.normalizeStatus)
+const getPlaybackStatusTone = (track) => getPlaybackNormalizationTone(track?.normalizeStatus)
 
-const getPlaybackStatusTitle = (track) =>
-  track?.normalizeError || getPlaybackStatusLabel(track)
+const getPlaybackStatusTitle = (track) => track?.normalizeError || getPlaybackStatusLabel(track)
 
 const handleCloudMusicUpdated = () => {
   void loadCloudTracks({ force: true })
@@ -1025,18 +902,6 @@ watch(
 onMounted(() => {
   refreshUserInfo()
   void loadCloudTracks()
-  void nextTick(() => {
-    syncCloudViewport()
-    if (
-      typeof ResizeObserver !== 'undefined' &&
-      cloudContentRef.value
-    ) {
-      cloudContentResizeObserver = new ResizeObserver(() => {
-        syncCloudViewport()
-      })
-      cloudContentResizeObserver.observe(cloudContentRef.value)
-    }
-  })
   window.addEventListener('storage', refreshUserInfo)
   window.addEventListener('focus', refreshUserInfo)
   window.addEventListener('cloud-music-updated', handleCloudMusicUpdated)
@@ -1044,13 +909,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  clearCloudLongPressTimer()
+  resetCloudTrackDragSort()
   stopCloudNormalizationPolling()
   document.body.style.cursor = ''
-  if (cloudContentResizeObserver) {
-    cloudContentResizeObserver.disconnect()
-    cloudContentResizeObserver = null
-  }
   window.removeEventListener('storage', refreshUserInfo)
   window.removeEventListener('focus', refreshUserInfo)
   window.removeEventListener('cloud-music-updated', handleCloudMusicUpdated)
@@ -1065,6 +926,22 @@ onUnmounted(() => {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+}
+
+.panel-summary {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
 }
 
 .panel-toolbar {
@@ -1097,8 +974,8 @@ onUnmounted(() => {
   min-height: 34px;
   padding: 6px 14px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-3);
   color: var(--text-primary);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -1118,7 +995,7 @@ onUnmounted(() => {
 }
 
 .toolbar-btn-outline {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-3);
 }
 
 .toolbar-actions > .toolbar-btn-outline:first-child {
@@ -1156,7 +1033,7 @@ onUnmounted(() => {
   padding: 8px 0;
   font-size: 13px;
   color: var(--text-secondary);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--surface-3);
   margin-bottom: 4px;
 }
 
@@ -1286,19 +1163,19 @@ onUnmounted(() => {
   color: var(--text-secondary);
 
   &.ready {
-    color: rgba(74, 222, 128, 0.92);
+    color: #16a34a;
   }
 
   &.working {
-    color: rgba(56, 189, 248, 0.95);
+    color: #0284c7;
   }
 
   &.pending {
-    color: rgba(250, 204, 21, 0.95);
+    color: #b45309;
   }
 
   &.failed {
-    color: rgba(248, 113, 113, 0.95);
+    color: #dc2626;
   }
 }
 

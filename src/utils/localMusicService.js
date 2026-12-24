@@ -48,17 +48,7 @@ const loadLocalMusicMeta = () => {
 const saveLocalMusicMeta = (tracks) => {
   try {
     localStorage.setItem(META_STORAGE_KEY, JSON.stringify(tracks))
-  } catch {
-  }
-}
-
-const upsertLocalMusicMeta = (trackMeta) => {
-  const nextTracks = [
-    trackMeta,
-    ...loadLocalMusicMeta().filter((item) => item?.id !== trackMeta.id),
-  ]
-  saveLocalMusicMeta(nextTracks)
-  return nextTracks
+  } catch {}
 }
 
 export const getLocalMusicFile = async (trackId) => {
@@ -140,8 +130,7 @@ export const rebuildLocalAudioUrl = async (track) => {
       if (isValid) {
         return track.localFileUrl
       }
-    } catch {
-    }
+    } catch {}
   }
 
   const file = await getLocalMusicFile(track.id)
@@ -152,52 +141,15 @@ export const rebuildLocalAudioUrl = async (track) => {
   return null
 }
 
-export const createGeneratedTrackTitle = (title = '未命名歌曲') => {
-  const safeTitle = String(title || '未命名歌曲').trim() || '未命名歌曲'
-  return `作品 - ${safeTitle}`
-}
-
-export const saveGeneratedLocalTrack = async ({
-  title,
-  artist = 'K歌作品',
-  duration = 0,
-  file,
-  cover = '',
-}) => {
-  if (!file) {
-    throw new Error('缺少作品文件')
-  }
-
-  const trackId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-  const trackMeta = {
-    id: trackId,
-    title: title || createGeneratedTrackTitle(),
-    artist,
-    cover,
-    duration,
-    isLocal: true,
-    fileName: file.name,
-    fileSize: file.size,
-    fileType: file.type,
-    createdAt: new Date().toISOString(),
-  }
-
-  await saveLocalMusicFile(trackId, file)
-  upsertLocalMusicMeta(trackMeta)
-  return trackMeta
-}
-
 export { DB_NAME, META_STORAGE_KEY, STORE_NAME, initDB, loadLocalMusicMeta, saveLocalMusicMeta }
 
 export default {
-  createGeneratedTrackTitle,
   createLocalAudioUrl,
   deleteLocalMusicFile,
   getLocalMusicFile,
   initDB,
   loadLocalMusicMeta,
   rebuildLocalAudioUrl,
-  saveGeneratedLocalTrack,
   saveLocalMusicFile,
   saveLocalMusicMeta,
 }

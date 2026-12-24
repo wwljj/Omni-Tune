@@ -4,17 +4,14 @@ export const copyTextToClipboard = async (text) => {
     throw new Error('没有可复制的内容')
   }
 
-  const clipboard =
-    typeof navigator !== 'undefined' ? navigator.clipboard : null
-  const isSecureContext =
-    typeof window !== 'undefined' ? window.isSecureContext : false
+  const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null
+  const isSecureContext = typeof window !== 'undefined' ? window.isSecureContext : false
 
   if (clipboard?.writeText && isSecureContext) {
     try {
       await clipboard.writeText(value)
       return true
-    } catch {
-    }
+    } catch {}
   }
 
   if (typeof document === 'undefined') {

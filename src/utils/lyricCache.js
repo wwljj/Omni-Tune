@@ -20,8 +20,7 @@ const createEmptyStore = () => ({
   entries: {},
 })
 
-const isPlainObject = (value) =>
-  value != null && typeof value === 'object' && !Array.isArray(value)
+const isPlainObject = (value) => value != null && typeof value === 'object' && !Array.isArray(value)
 
 const normalizeTrackId = (value) => {
   if (value == null || value === '') {
@@ -74,25 +73,15 @@ const collectUniqueStrings = (values = []) => {
 
 const resolveTrackTitle = (track = {}, fallbackTitle = '') =>
   String(
-    fallbackTitle ||
-      track?.title ||
-      track?.name ||
-      track?.song ||
-      track?.cleanTitle ||
-      ''
+    fallbackTitle || track?.title || track?.name || track?.song || track?.cleanTitle || ''
   ).trim()
 
 const resolveTrackArtist = (track = {}) =>
-  String(track?.artist || track?.author || track?.singer || track?.uploader || '')
-    .trim()
+  String(track?.artist || track?.author || track?.singer || track?.uploader || '').trim()
 
 const resolveTrackDurationMs = (track = {}) =>
   normalizeDurationMs(
-    track?.durationMs ??
-      track?.duration ??
-      track?.length ??
-      track?.time ??
-      track?.songDuration
+    track?.durationMs ?? track?.duration ?? track?.length ?? track?.time ?? track?.songDuration
   )
 
 const buildTrackDescriptor = (trackOrId, fallbackTitle = '') => {
@@ -178,7 +167,9 @@ const normalizeEntry = (entry = {}, fallbackKey = '') => {
 }
 
 const limitSyncText = (value = '') =>
-  String(value || '').trim().slice(0, MAX_SYNC_TEXT_LENGTH)
+  String(value || '')
+    .trim()
+    .slice(0, MAX_SYNC_TEXT_LENGTH)
 
 const normalizeLyricsForSync = (lyrics = []) =>
   normalizeLyricsLines(lyrics)
@@ -192,9 +183,7 @@ const normalizeLyricsForSync = (lyrics = []) =>
     .filter((line) => line.text)
 
 export const normalizeLyricCacheSyncItem = (item = {}) => {
-  const id = normalizeTrackId(
-    item?.id ?? item?.cacheKey ?? item?.bvid ?? item?.trackId
-  )
+  const id = normalizeTrackId(item?.id ?? item?.cacheKey ?? item?.bvid ?? item?.trackId)
 
   if (!id) {
     return null
@@ -282,8 +271,7 @@ const readLyricCacheStore = () => {
   try {
     const pendingValue = readScheduledStorageRaw(CACHE_KEY)
     const raw =
-      (pendingValue !== undefined ? pendingValue : localStorage.getItem(CACHE_KEY)) ||
-      '{}'
+      (pendingValue !== undefined ? pendingValue : localStorage.getItem(CACHE_KEY)) || '{}'
     cachedLyricStore = normalizeStoreShape(JSON.parse(raw))
     return cachedLyricStore
   } catch {
@@ -348,8 +336,7 @@ const scoreEntryMatch = (entry = {}, descriptor = {}) => {
   const artistKeys = getEntryArtistKeys(entry)
   const hasEntryArtist = artistKeys.length > 0
   const hasDescriptorArtist = Boolean(descriptor.artistKey)
-  const hasArtistMatch =
-    hasDescriptorArtist && artistKeys.includes(descriptor.artistKey)
+  const hasArtistMatch = hasDescriptorArtist && artistKeys.includes(descriptor.artistKey)
   const durationDelta = getDurationDelta(entry, descriptor)
 
   let score = 100
@@ -483,15 +470,11 @@ const mergeEntryWithDescriptor = (
     ...normalizedEntry.artistAliases,
     ...descriptor.artistAliases,
   ])
-  const trackIds = collectUniqueStrings([
-    ...normalizedEntry.trackIds,
-    descriptor.trackId,
-  ])
+  const trackIds = collectUniqueStrings([...normalizedEntry.trackIds, descriptor.trackId])
 
   return normalizeEntry({
     ...normalizedEntry,
-    title:
-      descriptor.title || normalizedEntry.title || titleAliases[0] || '未命名歌词',
+    title: descriptor.title || normalizedEntry.title || titleAliases[0] || '未命名歌词',
     artist: descriptor.artist || normalizedEntry.artist || artistAliases[0] || '',
     durationMs: descriptor.durationMs || normalizedEntry.durationMs || 0,
     lyrics: lyrics == null ? normalizedEntry.lyrics : lyrics,

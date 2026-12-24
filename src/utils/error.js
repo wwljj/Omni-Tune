@@ -9,8 +9,11 @@ export const getErrorMessage = (error, fallback = '操作失败') => {
     return error
   }
 
-  const responseMessage =
-    error.response?.data?.message || error.response?.data?.error
+  if (error.name === 'RequestError' && error.message) {
+    return error.message
+  }
+
+  const responseMessage = error.response?.data?.message || error.response?.data?.error
 
   return responseMessage || error.message || fallback
 }

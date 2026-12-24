@@ -1,4 +1,4 @@
-import axios from 'axios'
+import http from './http'
 import { API_BASE_URL } from '../config/api'
 import {
   getSyncPayload,
@@ -25,19 +25,13 @@ const retryRequest = async (requestFn, maxRetries = 3, delay = 1000) => {
   }
 }
 
-const getRequestConfig = (userId) => ({
+const getRequestConfig = () => ({
   withCredentials: true,
-  headers: {
-    'x-user-id': userId,
-  },
 })
 
 const fetchCloudData = async (userId) =>
   retryRequest(async () => {
-    const response = await axios.get(
-      `${API_BASE_URL}/user-data/sync`,
-      getRequestConfig(userId)
-    )
+    const response = await http.get(`${API_BASE_URL}/user-data/sync`, getRequestConfig(userId))
 
     return response.data
   })
@@ -48,8 +42,7 @@ const mergeWithCloudState = async (userId, localState) => {
     if (remoteResponse?.success && remoteResponse.data) {
       return mergeSyncState(localState, remoteResponse.data)
     }
-  } catch {
-  }
+  } catch {}
 
   return normalizeSyncStateData(localState)
 }
@@ -70,13 +63,7 @@ const ensureLoggedInUser = (throwOnMissing = false) => {
 }
 
 export default {
-  async syncData(
-    playHistory,
-    playlists,
-    favorites,
-    downloads,
-    options = {}
-  ) {
+  async syncData(playHistory, playlists, favorites, downloads, options = {}) {
     const userId = ensureLoggedInUser(true)
     const currentState = getSyncState()
     const localState = normalizeSyncStateData({
@@ -89,7 +76,7 @@ export default {
     const nextState = await resolveNextState(userId, localState, options)
     const payload = getSyncPayload(nextState)
 
-    const response = await axios.post(
+    const response = await http.post(
       `${API_BASE_URL}/user-data/sync`,
       payload,
       getRequestConfig(userId)
@@ -109,7 +96,7 @@ export default {
       return { success: false, message: '未登录，数据仅保存在本地' }
     }
 
-    const response = await axios.post(
+    const response = await http.post(
       `${API_BASE_URL}/user-data/play-history`,
       { audio },
       getRequestConfig(userId)
@@ -133,7 +120,7 @@ export default {
     writeSyncState(nextState)
 
     return retryRequest(async () => {
-      const response = await axios.post(
+      const response = await http.post(
         `${API_BASE_URL}/user-data/playlists`,
         {
           playlists: payload.playlists,
@@ -161,7 +148,7 @@ export default {
     writeSyncState(nextState)
 
     return retryRequest(async () => {
-      const response = await axios.post(
+      const response = await http.post(
         `${API_BASE_URL}/user-data/favorites`,
         {
           favorites: payload.favorites,
@@ -188,7 +175,7 @@ export default {
     const payload = getSyncPayload(nextState)
     writeSyncState(nextState)
 
-    const response = await axios.post(
+    const response = await http.post(
       `${API_BASE_URL}/user-data/downloads`,
       {
         downloads: payload.downloads,
@@ -230,9 +217,8 @@ export default {
           playlistsError?.message
 
         throw new Error(
-          [primaryMessage, fallbackMessage]
-            .filter(Boolean)
-            .join('；备用同步失败：') || '歌单删除同步失败'
+          [primaryMessage, fallbackMessage].filter(Boolean).join('；备用同步失败：') ||
+            '歌单删除同步失败'
         )
       }
     }
@@ -282,7 +268,7 @@ export default {
     writeSyncState(nextState)
 
     return retryRequest(async () => {
-      const response = await axios.post(
+      const response = await http.post(
         `${API_BASE_URL}/user-data/sync`,
         payload,
         getRequestConfig(userId)

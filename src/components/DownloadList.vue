@@ -1,140 +1,187 @@
 <template>
   <div class="download-list">
-    <div class="list-header">
-      <div class="spacer"></div>
-      <div class="header-actions">
-        <button class="btn btn-outline"
-                @click="handleClearCompleted"
-                :disabled="!hasCompletedTasks"
-                v-if="!isSelectMode">
-          清理已完成
-        </button>
-        <button class="btn"
-                :class="{ 'active': isSelectMode }"
-                @click="toggleSelectMode">
-          {{ isSelectMode ? '取消选择' : '批量选择' }}
-        </button>
-        <transition name="fade">
-          <div v-if="isSelectMode"
-               class="batch-actions">
-            <button class="btn btn-outline"
-                    @click="toggleSelectAll">
-              {{ isAllSelected ? '取消全选' : '全选' }}
-            </button>
-            <button class="btn btn-outline"
-                    @click="batchDelete"
-                    :disabled="selectedIds.length === 0">
-              删除
-            </button>
-            <button class="btn btn-outline"
-                    @click="batchAddToPlaylist"
-                    :disabled="selectedIds.length === 0">
-              添加到歌单
-            </button>
-          </div>
-        </transition>
-      </div>
-    </div>
+    <PlaybackToolbar
+      :model-value="sortMode"
+      :track-count="playableDownloads.length"
+      @update:model-value="handleSortModeChange"
+      @play-all="playAllCompleted"
+      @shuffle="handleShufflePlay"
+    >
+      <span class="panel-summary">共 {{ downloads.length }} 首</span>
+      <button
+        class="toolbar-chip"
+        type="button"
+        @click="handleClearCompleted"
+        :disabled="!hasCompletedTasks"
+        v-if="!isSelectMode"
+      >
+        <Icon icon="mdi:trash-can" width="16" height="16" />
+        <span>清理已完成</span>
+      </button>
+      <button
+        class="toolbar-chip"
+        type="button"
+        :class="{ active: isSelectMode }"
+        @click="toggleSelectMode"
+      >
+        <Icon
+          :icon="isSelectMode ? 'mdi:close' : 'mdi:checkbox-multiple-marked-outline'"
+          width="16"
+          height="16"
+        />
+        <span>{{ isSelectMode ? '取消选择' : '批量选择' }}</span>
+      </button>
+    </PlaybackToolbar>
 
-    <div v-if="downloads.length > 0"
-         class="table-header">
+    <transition name="fade">
+      <div v-if="isSelectMode" class="batch-actions">
+        <button class="toolbar-chip" type="button" @click="toggleSelectAll">
+          {{ isAllSelected ? '取消全选' : '全选' }}
+        </button>
+        <button
+          class="toolbar-chip"
+          type="button"
+          @click="batchDelete"
+          :disabled="selectedIds.length === 0"
+        >
+          删除
+        </button>
+        <button
+          class="toolbar-chip"
+          type="button"
+          @click="batchAddToPlaylist"
+          :disabled="selectedIds.length === 0"
+        >
+          添加到歌单
+        </button>
+      </div>
+    </transition>
+
+    <div v-if="downloads.length > 0" class="table-header">
       <div class="table-header-title">歌曲</div>
       <div class="table-header-status">状态</div>
       <div class="table-header-actions">操作</div>
     </div>
 
     <div class="list-content">
-      <div v-if="downloads.length === 0"
-           class="empty-state">
+      <div v-if="downloads.length === 0" class="empty-state">
+        <Icon icon="mdi:download" width="56" height="56" class="empty-icon" />
         <p>暂无下载任务</p>
         <p class="hint">点击歌曲列表中的下载按钮开始下载</p>
       </div>
 
       <div v-else>
-        <div class="download-items"
-             ref="downloadsListRef"
-             @mousemove="handleContainerMouseMove"
-             @mouseup="handleContainerMouseUp"
-             @mouseleave="handleContainerMouseUp"
-             @touchmove="handleContainerTouchMove"
-             @touchend="handleContainerMouseUp">
-          <div v-for="(task, index) in displayDownloads"
-               :key="task.id"
-               class="download-item"
-               :class="{ 'clickable': task.status === 'completed', 'selected': selectedIdSet.has(task.id), 'active': audioStore.currentAudio?.id === getDownloadedTrackId(task), 'sort-dragging': dragSortIndex === index, 'sort-over': overSortIndex === index && dragSortIndex !== null }"
-               @mousedown="handleDragSortMouseDown(index, $event)"
-               @touchstart="handleDragSortMouseDown(index, $event)"
-               @click="isSelectMode ? toggleSelect(task.id) : !hasTriggeredDrag && task.status === 'completed' && handlePlayDownloaded(task)">
-            <div v-if="isSelectMode"
-                 class="item-checkbox"
-                 @click.stop="toggleSelect(task.id)">
-              <Icon :icon="selectedIdSet.has(task.id) ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'"
-                    width="20"
-                    height="20" />
+        <div
+          class="download-items"
+          ref="downloadsListRef"
+          @mousemove="handleContainerMouseMove"
+          @mouseup="handleContainerMouseUp"
+          @mouseleave="handleContainerMouseUp"
+          @touchmove="handleContainerTouchMove"
+          @touchend="handleContainerMouseUp"
+        >
+          <div
+            v-for="(task, index) in displayedDownloads"
+            :key="task.id"
+            class="download-item"
+            :class="{
+              clickable: task.status === 'completed',
+              selected: selectedIdSet.has(task.id),
+              active: audioStore.currentAudio?.id === getDownloadedTrackId(task),
+              'sort-dragging': dragSortIndex === index,
+              'sort-over': overSortIndex === index && dragSortIndex !== null,
+            }"
+            @mousedown="handleDragSortMouseDown(index, $event)"
+            @touchstart="handleDragSortMouseDown(index, $event)"
+            @click="
+              isSelectMode
+                ? toggleSelect(task.id)
+                : !hasTriggeredDrag && task.status === 'completed' && handlePlayDownloaded(task)
+            "
+          >
+            <div v-if="isSelectMode" class="item-checkbox" @click.stop="toggleSelect(task.id)">
+              <Icon
+                :icon="
+                  selectedIdSet.has(task.id) ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'
+                "
+                width="20"
+                height="20"
+              />
             </div>
             <div class="item-info">
-              <HighlightedText class="item-title"
-                               :title="task.title"
-                               :text="task.title"
-                               :keyword="searchKeyword" />
+              <HighlightedText
+                class="item-title"
+                :title="task.title"
+                :text="task.title"
+                :keyword="searchKeyword"
+              />
             </div>
             <div class="item-status">
               <span :class="['status-badge', task.status]">
                 {{ getStatusText(task.status) }}
               </span>
-              <span v-if="task.status === 'downloading'"
-                    class="progress-text">
+              <span v-if="task.status === 'downloading'" class="progress-text">
                 {{ task.progress.toFixed(1) }}%
               </span>
-              <span v-if="getPlaybackStatusLabel(task)"
-                    :title="getPlaybackStatusTitle(task)"
-                    :class="['playback-status', getPlaybackStatusTone(task)]">
+              <span
+                v-if="getPlaybackStatusLabel(task)"
+                :title="getPlaybackStatusTitle(task)"
+                :class="['playback-status', getPlaybackStatusTone(task)]"
+              >
                 {{ getPlaybackStatusLabel(task) }}
               </span>
             </div>
             <div class="item-actions">
-              <button v-if="task.status === 'downloading'"
-                      class="action-btn cancel"
-                      @click.stop="handleCancel(task.id)"
-                      title="取消">
-                <Icon icon="mdi:close"
-                      width="18"
-                      height="18" />
+              <button
+                v-if="task.status === 'downloading'"
+                class="action-btn cancel"
+                @click.stop="handleCancel(task.id)"
+                title="取消"
+                aria-label="取消"
+              >
+                <Icon icon="mdi:close" width="18" height="18" />
               </button>
-              <button v-if="task.status === 'failed'"
-                      class="action-btn retry"
-                      @click.stop="handleRetry(task)"
-                      title="重试">
-                <Icon icon="mdi:refresh"
-                      width="18"
-                      height="18" />
+              <button
+                v-if="task.status === 'failed'"
+                class="action-btn retry"
+                @click.stop="handleRetry(task)"
+                title="重试"
+                aria-label="重试"
+              >
+                <Icon icon="mdi:refresh" width="18" height="18" />
               </button>
               <template v-if="task.status === 'completed'">
-                <button class="action-btn heart-btn"
-                        :class="{ 'active': isFavorite(task) }"
-                        @click.stop="toggleFavorite(task)"
-                        :title="isFavorite(task) ? '取消收藏' : '收藏'">
-                  <Icon :icon="isFavorite(task) ? 'mdi:heart' : 'mdi:heart-outline'"
-                        width="18"
-                        height="18" />
+                <button
+                  class="action-btn heart-btn"
+                  :class="{ active: isFavorite(task) }"
+                  @click.stop="toggleFavorite(task)"
+                  :title="isFavorite(task) ? '取消收藏' : '收藏'"
+                  :aria-label="isFavorite(task) ? '取消收藏' : '收藏'"
+                >
+                  <Icon
+                    :icon="isFavorite(task) ? 'mdi:heart' : 'mdi:heart-outline'"
+                    width="18"
+                    height="18"
+                  />
                 </button>
-                <TrackActionMenu :items="getMenuItems(task)"
-                                 @select="(action) => handleMenuSelect(task, action)" />
+                <TrackActionMenu
+                  :items="getMenuItems(task)"
+                  @select="(action) => handleMenuSelect(task, action)"
+                />
               </template>
-              <button v-if="task.status !== 'completed'"
-                      class="action-btn delete"
-                      @click.stop="handleDelete(task.id)"
-                      title="删除">
-                <Icon icon="mdi:trash-can"
-                      width="18"
-                      height="18" />
+              <button
+                v-if="task.status !== 'completed'"
+                class="action-btn delete"
+                @click.stop="handleDelete(task.id)"
+                title="删除"
+                aria-label="删除"
+              >
+                <Icon icon="mdi:trash-can" width="18" height="18" />
               </button>
             </div>
 
-            <div v-if="task.status === 'downloading'"
-                 class="progress-bar">
-              <div class="progress"
-                   :style="{ width: task.progress + '%' }"></div>
+            <div v-if="task.status === 'downloading'" class="progress-bar">
+              <div class="progress" :style="{ width: task.progress + '%' }"></div>
             </div>
           </div>
         </div>
@@ -142,60 +189,61 @@
     </div>
 
     <Teleport to="body">
-      <div v-if="showClearConfirm"
-           class="confirm-modal-overlay"
-           @click="cancelClearCompleted">
-        <div class="confirm-modal"
-             @click.stop>
+      <div v-if="showClearConfirm" class="confirm-modal-overlay" @click="cancelClearCompleted">
+        <div class="confirm-modal" @click.stop>
           <div class="confirm-modal-title">确认清理</div>
-          <div class="confirm-modal-content">确定要清理所有已完成的下载任务吗？正在下载中的任务将被保留</div>
+          <div class="confirm-modal-content">
+            确定要清理所有已完成的下载任务吗？正在下载中的任务将被保留
+          </div>
           <div class="confirm-modal-actions">
-            <button class="confirm-btn cancel"
-                    @click="cancelClearCompleted">取消</button>
-            <button class="confirm-btn confirm"
-                    @click="confirmClearCompleted">确定清理</button>
+            <button class="confirm-btn cancel" @click="cancelClearCompleted">取消</button>
+            <button class="confirm-btn confirm" @click="confirmClearCompleted">确定清理</button>
           </div>
         </div>
       </div>
     </Teleport>
 
-    <TitleEditModal :visible="showEditTitleModal"
-                    v-model="editTitle"
-                    title="修改下载标题"
-                    placeholder="输入新的歌曲标题"
-                    @update:visible="(value) => !value && handleCancelEdit()"
-                    @confirm="handleSaveTitle" />
+    <TitleEditModal
+      :visible="showEditTitleModal"
+      v-model="editTitle"
+      title="修改下载标题"
+      placeholder="输入新的歌曲标题"
+      @update:visible="(value) => !value && handleCancelEdit()"
+      @confirm="handleSaveTitle"
+    />
 
     <Teleport to="body">
-      <div v-if="showAddToPlaylistMenu"
-           class="add-to-playlist-overlay"
-           @click="closeAddToPlaylistMenu">
-        <div class="add-to-playlist-modal"
-             @click.stop>
+      <div
+        v-if="showAddToPlaylistMenu"
+        class="add-to-playlist-overlay"
+        @click="closeAddToPlaylistMenu"
+      >
+        <div class="add-to-playlist-modal" @click.stop>
           <div class="modal-header">
-            <h3>{{ selectedTracksForPlaylist.length > 1 ? '添加 ' + selectedTracksForPlaylist.length + ' 首到歌单' : '添加到歌单' }}</h3>
-            <button class="close-btn"
-                    @click="closeAddToPlaylistMenu">
-              <Icon icon="mdi:close"
-                    width="20"
-                    height="20" />
+            <h3>
+              {{
+                selectedTracksForPlaylist.length > 1
+                  ? '添加 ' + selectedTracksForPlaylist.length + ' 首到歌单'
+                  : '添加到歌单'
+              }}
+            </h3>
+            <button class="close-btn" @click="closeAddToPlaylistMenu" aria-label="关闭">
+              <Icon icon="mdi:close" width="20" height="20" />
             </button>
           </div>
           <div class="modal-body">
-            <div v-if="playlists.length === 0"
-                 class="empty-playlists">
+            <div v-if="playlists.length === 0" class="empty-playlists">
               <p>暂无歌单</p>
               <p class="hint">请先创建歌单</p>
             </div>
-            <div v-else
-                 class="playlist-list">
-              <div v-for="playlist in playlists"
-                   :key="playlist.id"
-                   class="playlist-item"
-                   @click="addToPlaylist(playlist.id)">
-                <Icon icon="mdi:playlist-music"
-                      width="20"
-                      height="20" />
+            <div v-else class="playlist-list">
+              <div
+                v-for="playlist in playlists"
+                :key="playlist.id"
+                class="playlist-item"
+                @click="addToPlaylist(playlist.id)"
+              >
+                <Icon icon="mdi:playlist-music" width="20" height="20" />
                 <span>{{ playlist.name }}</span>
                 <span class="track-count">{{ playlist.tracks.length }} 首</span>
               </div>
@@ -208,10 +256,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, inject, Teleport } from 'vue'
+import { ref, computed, onMounted, onUnmounted, inject } from 'vue'
 import { useAudioStore } from '../stores/audio'
 import downloadApi from '../api/download'
-import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue/offline'
 import userDataApi from '../api/userData'
 import HighlightedText from './HighlightedText.vue'
 import TrackActionMenu from './TrackActionMenu.vue'
@@ -227,6 +275,10 @@ import {
   writeScopedStorageItem,
 } from '../utils/syncData'
 import { normalizeDownloadUrl } from '../config/api'
+import PlaybackToolbar from './PlaybackToolbar.vue'
+import { shuffleTracks, sortTracks } from '../utils/trackSort'
+import { useDragSort } from '../composables/useDragSort'
+import { usePlaybackSortOrder } from '../composables/usePlaybackSortOrder'
 import { hasStoredUserInfo } from '../utils/userInfoStorage'
 import { hasSameTrack } from '../utils/trackIdentity'
 import {
@@ -243,7 +295,6 @@ const { searchKeyword } = useSearchHighlight()
 const {
   addToQueue,
   addToQueueNext,
-  addToPlaylist: addToPlaylistFromStore,
   copyLink,
   toggleFavorite: toggleTrackFavorite,
 } = useTrackActions({
@@ -255,10 +306,7 @@ const selectedIds = ref([])
 const selectedIdSet = computed(() => new Set(selectedIds.value))
 
 const isAllSelected = computed(() => {
-  return (
-    downloads.value.length > 0 &&
-    selectedIds.value.length === downloads.value.length
-  )
+  return downloads.value.length > 0 && selectedIds.value.length === downloads.value.length
 })
 
 const toggleSelectMode = () => {
@@ -346,9 +394,7 @@ const addToPlaylist = (playlistId) => {
     })
 
     if (addedCount === 0) {
-      toastInfo(
-        tracksToAdd.length > 1 ? '选中的歌曲都已在歌单中' : '这首歌已在歌单中'
-      )
+      toastInfo(tracksToAdd.length > 1 ? '选中的歌曲都已在歌单中' : '这首歌已在歌单中')
       return
     }
 
@@ -379,151 +425,67 @@ const batchAddToPlaylist = () => {
 }
 
 const downloadsListRef = ref(null)
-const longPressTimer = ref(null)
-const isDragSortMode = ref(false)
-const dragSortIndex = ref(null)
-const overSortIndex = ref(null)
-const hasTriggeredDrag = ref(false)
-const startY = ref(0)
-const startX = ref(0)
-const isCoarsePointer =
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(pointer: coarse)').matches
-const DRAG_THRESHOLD = isCoarsePointer ? 18 : 10
-const LONG_PRESS_DELAY_MS = isCoarsePointer ? 650 : 500
-
-const isInteractiveDragTarget = (event) => {
-  const target = event?.target
-  return (
-    typeof Element !== 'undefined' &&
-    target instanceof Element &&
-    Boolean(
-      target.closest(
-        'button, a, input, textarea, select, label, [data-no-drag-sort], .item-checkbox, .item-actions'
-      )
-    )
-  )
-}
-
-const startLongPressTimer = (index) => {
-  longPressTimer.value = setTimeout(() => {
-    isDragSortMode.value = true
-    dragSortIndex.value = index
-    hasTriggeredDrag.value = true
-    document.body.style.cursor = 'grabbing'
-  }, LONG_PRESS_DELAY_MS)
-}
-
-const clearLongPressTimer = () => {
-  if (longPressTimer.value) {
-    clearTimeout(longPressTimer.value)
-    longPressTimer.value = null
-  }
-}
-
-const handleDragSortMouseDown = (index, event) => {
-  if (event?.type === 'touchstart' && isCoarsePointer) {
-    return
-  }
-
-  if (isInteractiveDragTarget(event)) {
-    return
-  }
-
-  hasTriggeredDrag.value = false
-  startY.value =
-    event.clientY || (event.touches && event.touches[0].clientY) || 0
-  startX.value =
-    event.clientX || (event.touches && event.touches[0].clientX) || 0
-  startLongPressTimer(index)
-}
-
-const getIndexFromEvent = (clientY) => {
-  if (!downloadsListRef.value) return -1
-  const items = downloadsListRef.value.querySelectorAll('.download-item')
-  for (let i = 0; i < items.length; i++) {
-    const rect = items[i].getBoundingClientRect()
-    if (clientY >= rect.top && clientY <= rect.bottom) {
-      return i
-    }
-  }
-  return -1
-}
-
-const handleContainerMouseMove = (event) => {
-  const deltaY = Math.abs(event.clientY - startY.value)
-  const deltaX = Math.abs(event.clientX - startX.value)
-
-  if (!isDragSortMode.value && deltaY > DRAG_THRESHOLD && deltaY > deltaX) {
-    clearLongPressTimer()
-    return
-  }
-
-  if (!isDragSortMode.value || dragSortIndex.value === null) return
-
-  event.preventDefault()
-  event.stopPropagation()
-
-  clearLongPressTimer()
-  const index = getIndexFromEvent(event.clientY)
-  if (index >= 0 && dragSortIndex.value !== index) {
-    overSortIndex.value = index
+const {
+  handleDragSortMouseDown,
+  handleContainerMouseMove,
+  handleContainerTouchMove,
+  handleContainerMouseUp,
+  dragSortIndex,
+  overSortIndex,
+  hasTriggeredDrag,
+} = useDragSort({
+  containerRef: downloadsListRef,
+  itemSelector: '.download-item',
+  interactiveSelector:
+    'button, a, input, textarea, select, label, [data-no-drag-sort], .item-checkbox, .item-actions',
+  canStart: () => sortMode.value === 'default',
+  ignoreTouchStartOnCoarse: true,
+  live: true,
+  setCursor: true,
+  triggerOnLongPress: true,
+  onLiveReorder: (fromIndex, toIndex) => {
     const reversedDownloads = [...downloads.value].reverse()
-    const draggedItem = reversedDownloads[dragSortIndex.value]
-    reversedDownloads.splice(dragSortIndex.value, 1)
-    reversedDownloads.splice(index, 0, draggedItem)
+    const draggedItem = reversedDownloads[fromIndex]
+    reversedDownloads.splice(fromIndex, 1)
+    reversedDownloads.splice(toIndex, 0, draggedItem)
     downloads.value = reversedDownloads.reverse()
-    dragSortIndex.value = index
-  }
-}
-
-const handleContainerTouchMove = (event) => {
-  const touch = event.touches[0]
-  const deltaY = Math.abs(touch.clientY - startY.value)
-  const deltaX = Math.abs(touch.clientX - startX.value)
-
-  if (!isDragSortMode.value && deltaY > DRAG_THRESHOLD && deltaY > deltaX) {
-    clearLongPressTimer()
-    return
-  }
-
-  if (!isDragSortMode.value || dragSortIndex.value === null) return
-
-  event.preventDefault()
-  event.stopPropagation()
-
-  clearLongPressTimer()
-  const index = getIndexFromEvent(touch.clientY)
-  if (index >= 0 && dragSortIndex.value !== index) {
-    overSortIndex.value = index
-    const reversedDownloads = [...downloads.value].reverse()
-    const draggedItem = reversedDownloads[dragSortIndex.value]
-    reversedDownloads.splice(dragSortIndex.value, 1)
-    reversedDownloads.splice(index, 0, draggedItem)
-    downloads.value = reversedDownloads.reverse()
-    dragSortIndex.value = index
-  }
-}
-
-const handleContainerMouseUp = () => {
-  clearLongPressTimer()
-  if (isDragSortMode.value) {
-    isDragSortMode.value = false
-    dragSortIndex.value = null
-    overSortIndex.value = null
-    document.body.style.cursor = ''
-  }
-}
+  },
+})
 
 const downloads = ref([])
 const displayDownloads = computed(() => [...downloads.value].reverse())
+const sortMode = ref('default')
+const playableDownloads = computed(() => {
+  const ordered = [...displayDownloads.value].reverse()
+  const completed = ordered.filter((task) => task.status === 'completed' && task.downloadUrl)
+  const sorted = sortTracks(completed, sortMode.value)
+  return sortMode.value === 'default' ? [...sorted].reverse() : sorted
+})
+const displayedDownloads = computed(() => {
+  if (sortMode.value === 'default') {
+    return displayDownloads.value
+  }
+  const rank = new Map(playableDownloads.value.map((task, index) => [task, index]))
+  const sortedTasks = displayDownloads.value
+    .filter((task) => rank.has(task))
+    .sort((a, b) => rank.get(a) - rank.get(b))
+  const others = displayDownloads.value.filter((task) => !rank.has(task))
+  return [...sortedTasks, ...others]
+})
+const { handleSortModeChange } = usePlaybackSortOrder(
+  sortMode,
+  (mode) =>
+    sortTracks(
+      [...displayDownloads.value]
+        .reverse()
+        .filter((task) => task.status === 'completed' && task.downloadUrl),
+      mode
+    ).map(toDownloadedTrack),
+  audioStore
+)
 const editingTaskId = ref(null)
 const editTitle = ref('')
 const showEditTitleModal = ref(false)
-const scrollContainer = ref(null)
-const isDragging = ref(false)
-const scrollTop = ref(0)
 const ACTIVE_DOWNLOAD_STATUSES = new Set(['waiting', 'downloading'])
 const ACTIVE_DOWNLOAD_POLL_MS = 2000
 const ACTIVE_NORMALIZATION_POLL_MS = 4000
@@ -572,11 +534,9 @@ const applyDownloadList = (tasks) => {
   return true
 }
 
-const hasActiveDownloadTask = (task) =>
-  ACTIVE_DOWNLOAD_STATUSES.has(task?.status)
+const hasActiveDownloadTask = (task) => ACTIVE_DOWNLOAD_STATUSES.has(task?.status)
 
-const hasActiveNormalizationTask = (task) =>
-  isPlaybackNormalizationActive(task?.normalizeStatus)
+const hasActiveNormalizationTask = (task) => isPlaybackNormalizationActive(task?.normalizeStatus)
 
 const getDownloadPollingDelay = () => {
   if (downloads.value.some(hasActiveDownloadTask)) {
@@ -597,10 +557,7 @@ const startDownloadPolling = () => {
     return
   }
 
-  if (
-    typeof document !== 'undefined' &&
-    document.visibilityState === 'hidden'
-  ) {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
     return
   }
 
@@ -624,9 +581,7 @@ const handleDownloadVisibilityChange = async () => {
 }
 
 const hasCompletedTasks = computed(() => {
-  return downloads.value.some(
-    (task) => task.status === 'completed' || task.status === 'failed'
-  )
+  return downloads.value.some((task) => task.status === 'completed' || task.status === 'failed')
 })
 
 const fetchDownloadList = async () => {
@@ -635,8 +590,7 @@ const fetchDownloadList = async () => {
     if (result.success) {
       applyDownloadList(result.data)
     }
-  } catch {
-  }
+  } catch {}
 }
 
 onMounted(() => {
@@ -651,16 +605,15 @@ onMounted(() => {
 onUnmounted(() => {
   allowDownloadPolling = false
   stopDownloadPolling()
-  document.removeEventListener(
-    'visibilitychange',
-    handleDownloadVisibilityChange
-  )
+  document.removeEventListener('visibilitychange', handleDownloadVisibilityChange)
 })
 
 const handleCancel = async (taskId) => {
   const result = await downloadApi.cancelDownload(taskId)
   if (result.success) {
     await fetchDownloadList()
+  } else {
+    showErrorToast(result.message, '取消下载失败')
   }
 }
 
@@ -676,6 +629,8 @@ const handleRetry = async (task) => {
   if (result.success) {
     await downloadApi.cancelDownload(task.id)
     await fetchDownloadList()
+  } else {
+    showErrorToast(result.message, '重试下载失败')
   }
 }
 
@@ -708,6 +663,8 @@ const confirmClearCompleted = async () => {
   const result = await downloadApi.clearDownloads()
   if (result.success) {
     await fetchDownloadList()
+  } else {
+    showErrorToast(result.message, '清空下载记录失败')
   }
   showClearConfirm.value = false
 }
@@ -722,12 +679,26 @@ const handlePlayDownloaded = (task) => {
     return
   }
 
-  audioStore.setPlaylist(
-    downloads.value
-      .filter((item) => item.status === 'completed' && item.downloadUrl)
-      .map((item) => toDownloadedTrack(item))
-  )
+  audioStore.setPlaylist(playableDownloads.value.map(toDownloadedTrack))
   audioStore.playAudio(toDownloadedTrack(task))
+}
+
+const playAllCompleted = () => {
+  const list = playableDownloads.value
+  if (!list.length) {
+    return
+  }
+  audioStore.setPlaylist(list.map(toDownloadedTrack))
+  audioStore.playAudio(toDownloadedTrack(list[0]))
+}
+
+const handleShufflePlay = () => {
+  const list = shuffleTracks(playableDownloads.value)
+  if (!list.length) {
+    return
+  }
+  audioStore.setPlaylist(list.map(toDownloadedTrack))
+  audioStore.playAudio(toDownloadedTrack(list[0]))
 }
 
 const handleEditTitle = (task) => {
@@ -749,10 +720,7 @@ const handleSaveTitle = async () => {
     return
   }
 
-  const result = await downloadApi.updateDownloadTitle(
-    task.id,
-    editTitle.value.trim()
-  )
+  const result = await downloadApi.updateDownloadTitle(task.id, editTitle.value.trim())
   if (result.success) {
     await fetchDownloadList()
     handleCancelEdit()
@@ -790,8 +758,7 @@ const toggleFavorite = (task) => {
   toggleTrackFavorite(toDownloadedTrack(task))
 }
 
-const getDownloadedTrackId = (task) =>
-  task.audioId ? `downloaded_${task.audioId}` : task.id
+const getDownloadedTrackId = (task) => (task.audioId ? `downloaded_${task.audioId}` : task.id)
 
 const toDownloadedTrack = (task) => ({
   id: getDownloadedTrackId(task),
@@ -875,31 +842,11 @@ const getStatusText = (status) => {
   }
 }
 
-const getPlaybackStatusLabel = (task) =>
-  getPlaybackNormalizationLabel(task?.normalizeStatus)
+const getPlaybackStatusLabel = (task) => getPlaybackNormalizationLabel(task?.normalizeStatus)
 
-const getPlaybackStatusTone = (task) =>
-  getPlaybackNormalizationTone(task?.normalizeStatus)
+const getPlaybackStatusTone = (task) => getPlaybackNormalizationTone(task?.normalizeStatus)
 
-const getPlaybackStatusTitle = (task) =>
-  task?.normalizeError || getPlaybackStatusLabel(task)
-
-const startDrag = (e) => {
-  isDragging.value = true
-  startY.value = e.clientY || e.touches?.[0]?.clientY
-  scrollTop.value = scrollContainer.value.scrollTop
-}
-
-const onDrag = (e) => {
-  if (!isDragging.value) return
-  const currentY = e.clientY || e.touches?.[0]?.clientY
-  const delta = startY.value - currentY
-  scrollContainer.value.scrollTop = scrollTop.value + delta
-}
-
-const endDrag = () => {
-  isDragging.value = false
-}
+const getPlaybackStatusTitle = (task) => task?.normalizeError || getPlaybackStatusLabel(task)
 </script>
 
 <style lang="less" scoped>
@@ -912,54 +859,20 @@ const endDrag = () => {
   overflow: hidden;
 }
 
-.list-header {
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border-color);
-  flex-shrink: 0;
+.panel-summary {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
 
-  .header-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-  }
-
-  .spacer {
-    flex: 1;
-  }
-
-  .btn {
-    padding: 6px 16px;
-    background: rgba(255, 255, 255, 0.1);
-    color: var(--text-primary);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 13px;
-    transition: all 0.2s;
-    white-space: nowrap;
-
-    &:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.15);
-    }
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    &.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: white;
-    }
-  }
-
-  .batch-actions {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-shrink: 0;
-  }
+.batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
 }
 
 .sort-dragging {
@@ -1158,19 +1071,19 @@ const endDrag = () => {
       color: var(--text-secondary);
 
       &.ready {
-        color: rgba(74, 222, 128, 0.92);
+        color: #16a34a;
       }
 
       &.working {
-        color: rgba(56, 189, 248, 0.95);
+        color: #0284c7;
       }
 
       &.pending {
-        color: rgba(250, 204, 21, 0.95);
+        color: #b45309;
       }
 
       &.failed {
-        color: rgba(248, 113, 113, 0.95);
+        color: #dc2626;
       }
     }
   }
@@ -1283,7 +1196,7 @@ const endDrag = () => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--overlay-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1353,7 +1266,7 @@ const endDrag = () => {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--overlay-backdrop);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
@@ -1362,11 +1275,11 @@ const endDrag = () => {
 }
 
 .add-to-playlist-modal {
-  background: rgba(30, 41, 59, 0.95);
+  background: var(--panel-bg);
   backdrop-filter: blur(20px);
   border-radius: 20px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--surface-3);
   overflow: hidden;
   width: 400px;
   max-width: 90vw;
@@ -1412,7 +1325,7 @@ const endDrag = () => {
   transition: all 0.2s ease;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.3);
+    background: var(--surface-strong);
     transform: rotate(90deg);
   }
 }
@@ -1437,11 +1350,11 @@ const endDrag = () => {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.2s ease;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--surface-2);
   margin-bottom: 8px;
 
   &:hover {

@@ -1,4 +1,4 @@
-import axios from 'axios'
+import http from './http'
 import { API_BASE_URL, getCloudMusicStreamUrl } from '../config/api'
 import { getStoredUserId } from '../utils/userInfoStorage'
 
@@ -11,18 +11,9 @@ let pendingListUserId = ''
 
 const getCurrentUserId = () => getStoredUserId()
 
-const getRequestConfig = () => {
-  const userId = getCurrentUserId()
-
-  return {
-    withCredentials: true,
-    headers: userId
-      ? {
-          'x-user-id': userId,
-        }
-      : {},
-  }
-}
+const getRequestConfig = () => ({
+  withCredentials: true,
+})
 
 const normalizeCloudTrack = (track) => {
   if (!track || typeof track !== 'object') {
@@ -123,7 +114,7 @@ const cloudMusicApi = {
 
     const requestPromise = (async () => {
       try {
-        const response = await axios.get(`${this.BASE_URL}/list`, getRequestConfig())
+        const response = await http.get(`${this.BASE_URL}/list`, getRequestConfig())
         const normalizedResponse = {
           ...response.data,
           data: normalizeCloudTrackList(response.data?.data),
@@ -160,20 +151,21 @@ const cloudMusicApi = {
     formData.append('cover', metadata.cover || '')
 
     try {
-      const response = await axios.post(`${this.BASE_URL}/upload`, formData, {
+      const response = await http.post(`${this.BASE_URL}/upload`, formData, {
         ...requestConfig,
         headers: {
           ...(requestConfig.headers || {}),
           'Content-Type': 'multipart/form-data',
         },
-        onUploadProgress: typeof onProgress === 'function'
-          ? (event) => {
-              if (!event.total) {
-                return
+        onUploadProgress:
+          typeof onProgress === 'function'
+            ? (event) => {
+                if (!event.total) {
+                  return
+                }
+                onProgress(Math.round((event.loaded / event.total) * 100))
               }
-              onProgress(Math.round((event.loaded / event.total) * 100))
-            }
-          : undefined,
+            : undefined,
       })
 
       const normalizedTrack = normalizeCloudTrack(response.data?.data)
@@ -181,10 +173,7 @@ const cloudMusicApi = {
       if (!response.data?.skipped && normalizedTrack) {
         const cachedResponse = getCachedListResponse(userId)
         if (cachedResponse?.success) {
-          this.setListCache(
-            [...cachedResponse.data, normalizedTrack],
-            userId
-          )
+          this.setListCache([...cachedResponse.data, normalizedTrack], userId)
         } else {
           this.invalidateListCache()
         }
@@ -205,7 +194,10 @@ const cloudMusicApi = {
   async remove(trackId) {
     const userId = getCurrentUserId()
     try {
-      const response = await axios.delete(`${this.BASE_URL}/${encodeURIComponent(trackId)}`, getRequestConfig())
+      const response = await http.delete(
+        `${this.BASE_URL}/${encodeURIComponent(trackId)}`,
+        getRequestConfig()
+      )
       if (response.data?.success) {
         const cachedResponse = getCachedListResponse(userId)
         if (cachedResponse?.success) {
@@ -229,7 +221,7 @@ const cloudMusicApi = {
   async repair(trackId) {
     const userId = getCurrentUserId()
     try {
-      const response = await axios.post(
+      const response = await http.post(
         `${this.BASE_URL}/repair/${encodeURIComponent(trackId)}`,
         {},
         getRequestConfig()
@@ -261,7 +253,7 @@ const cloudMusicApi = {
   async prepare(trackId) {
     const userId = getCurrentUserId()
     try {
-      const response = await axios.post(
+      const response = await http.post(
         `${this.BASE_URL}/prepare/${encodeURIComponent(trackId)}`,
         {},
         getRequestConfig()

@@ -1,7 +1,4 @@
-export const PLAYBACK_NORMALIZATION_ACTIVE_STATUSES = new Set([
-  'pending',
-  'processing',
-])
+export const PLAYBACK_NORMALIZATION_ACTIVE_STATUSES = new Set(['pending', 'processing'])
 
 export const getPlaybackNormalizationStatus = (status) => {
   switch (status) {
@@ -16,9 +13,7 @@ export const getPlaybackNormalizationStatus = (status) => {
 }
 
 export const isPlaybackNormalizationActive = (status) =>
-  PLAYBACK_NORMALIZATION_ACTIVE_STATUSES.has(
-    getPlaybackNormalizationStatus(status)
-  )
+  PLAYBACK_NORMALIZATION_ACTIVE_STATUSES.has(getPlaybackNormalizationStatus(status))
 
 export const getPlaybackNormalizationLabel = (status) => {
   switch (getPlaybackNormalizationStatus(status)) {
@@ -51,6 +46,4 @@ export const getPlaybackNormalizationTone = (status) => {
 }
 
 export const getPlaybackRepairActionLabel = (status) =>
-  getPlaybackNormalizationStatus(status) === 'completed'
-    ? '重新生成播放文件'
-    : '修复播放文件'
+  getPlaybackNormalizationStatus(status) === 'completed' ? '重新生成播放文件' : '修复播放文件'

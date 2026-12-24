@@ -1,8 +1,4 @@
-import {
-  readScheduledStorageRaw,
-  scheduleStorageJSONWrite,
-  scheduleStorageRemove,
-} from './storageScheduler'
+import { readScheduledStorageRaw, scheduleStorageJSONWrite } from './storageScheduler'
 import { getStoredUserId } from './userInfoStorage'
 import {
   getLyricCachesForSync,
@@ -25,13 +21,7 @@ const DOWNLOAD_STATUS_PRIORITY = {
   cancelled: 1,
 }
 
-const SYNC_COLLECTION_KEYS = [
-  'playHistory',
-  'playlists',
-  'favorites',
-  'downloads',
-  'lyricCaches',
-]
+const SYNC_COLLECTION_KEYS = ['playHistory', 'playlists', 'favorites', 'downloads', 'lyricCaches']
 
 const SCOPED_SYNC_STORAGE_KEYS = [
   PLAY_HISTORY_STORAGE_KEY,
@@ -71,15 +61,13 @@ const safeParseObject = (rawValue) => {
 
   try {
     const parsed = JSON.parse(rawValue)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed
-      : {}
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
   } catch {
     return {}
   }
 }
 
-const parseStoredUserInfo = (userInfo) => {
+const _parseStoredUserInfo = (userInfo) => {
   if (!userInfo) {
     return null
   }
@@ -103,10 +91,8 @@ export const getCurrentSyncUserId = () => {
 export const getSyncScope = (userId = getCurrentSyncUserId()) =>
   userId == null || userId === '' ? GUEST_SYNC_SCOPE : String(userId)
 
-export const getScopedStorageKey = (
-  baseKey,
-  userId = getCurrentSyncUserId()
-) => `${baseKey}::${getSyncScope(userId)}`
+export const getScopedStorageKey = (baseKey, userId = getCurrentSyncUserId()) =>
+  `${baseKey}::${getSyncScope(userId)}`
 
 const migrateLegacySyncStorage = (userId = getCurrentSyncUserId()) => {
   if (typeof localStorage === 'undefined') {
@@ -117,9 +103,7 @@ const migrateLegacySyncStorage = (userId = getCurrentSyncUserId()) => {
     return
   }
 
-  const hasLegacyData = SCOPED_SYNC_STORAGE_KEYS.some((key) =>
-    localStorage.getItem(key)
-  )
+  const hasLegacyData = SCOPED_SYNC_STORAGE_KEYS.some((key) => localStorage.getItem(key))
 
   if (!hasLegacyData) {
     hasCheckedLegacySyncStorage = true
@@ -194,11 +178,7 @@ export const readScopedStorageItem = (
   }
 }
 
-export const writeScopedStorageItem = (
-  baseKey,
-  value,
-  userId = getCurrentSyncUserId()
-) => {
+export const writeScopedStorageItem = (baseKey, value, userId = getCurrentSyncUserId()) => {
   if (typeof localStorage === 'undefined') {
     return
   }
@@ -207,29 +187,6 @@ export const writeScopedStorageItem = (
   const scopedKey = getScopedStorageKey(baseKey, userId)
   SCOPED_STORAGE_PARSE_CACHE.delete(scopedKey)
   scheduleStorageJSONWrite(scopedKey, value)
-}
-
-export const removeScopedStorageItem = (
-  baseKey,
-  userId = getCurrentSyncUserId()
-) => {
-  if (typeof localStorage === 'undefined') {
-    return
-  }
-
-  const scopedKey = getScopedStorageKey(baseKey, userId)
-  SCOPED_STORAGE_PARSE_CACHE.delete(scopedKey)
-  scheduleStorageRemove(scopedKey)
-}
-
-export const clearScopedSyncStorage = (userId = getCurrentSyncUserId()) => {
-  if (typeof localStorage === 'undefined') {
-    return
-  }
-
-  SCOPED_SYNC_STORAGE_KEYS.forEach((baseKey) => {
-    removeScopedStorageItem(baseKey, userId)
-  })
 }
 
 const parseTimestamp = (...values) => {
@@ -279,12 +236,8 @@ const normalizeDeletionMap = (value) => {
 }
 
 export const normalizeSyncMeta = (syncMeta = {}) => ({
-  deletions: createCollectionRecord((key) =>
-    normalizeDeletionMap(syncMeta?.deletions?.[key])
-  ),
-  clearedAt: createCollectionRecord((key) =>
-    toIsoTimestamp(syncMeta?.clearedAt?.[key])
-  ),
+  deletions: createCollectionRecord((key) => normalizeDeletionMap(syncMeta?.deletions?.[key])),
+  clearedAt: createCollectionRecord((key) => toIsoTimestamp(syncMeta?.clearedAt?.[key])),
 })
 
 const normalizeTrack = (track = {}) => {
@@ -305,7 +258,7 @@ const sanitizeTrackForSync = (track = {}) => {
     return null
   }
 
-  const { lyricsCache, ...rest } = normalizedTrack
+  const { lyricsCache: _lyricsCache, ...rest } = normalizedTrack
   return rest
 }
 
@@ -354,9 +307,7 @@ const mergeItemsByLatest = (
 ) => {
   const mergedMap = new Map()
   const normalizedLocal = toArray(localItems).map(normalizeItem).filter(Boolean)
-  const normalizedRemote = toArray(remoteItems)
-    .map(normalizeItem)
-    .filter(Boolean)
+  const normalizedRemote = toArray(remoteItems).map(normalizeItem).filter(Boolean)
 
   const upsert = (candidate) => {
     const id = getId(candidate)
@@ -381,9 +332,7 @@ const mergeItemsByLatest = (
     if (candidateTimestamp === existingTimestamp) {
       mergedMap.set(
         id,
-        typeof mergeOnTie === 'function'
-          ? mergeOnTie(existing, candidate)
-          : candidate
+        typeof mergeOnTie === 'function' ? mergeOnTie(existing, candidate) : candidate
       )
     }
   }
@@ -405,28 +354,13 @@ const getHistoryTimestamp = (item = {}) =>
   parseTimestamp(item.playTime, item.playedAt, item.updatedAt, item.createdAt)
 
 const getFavoriteTimestamp = (item = {}) =>
-  parseTimestamp(
-    item.favoriteTime,
-    item.updatedAt,
-    item.createdAt,
-    item.playTime
-  )
+  parseTimestamp(item.favoriteTime, item.updatedAt, item.createdAt, item.playTime)
 
 const getTrackTimestamp = (item = {}) =>
-  parseTimestamp(
-    item.updatedAt,
-    item.favoriteTime,
-    item.playTime,
-    item.createdAt
-  )
+  parseTimestamp(item.updatedAt, item.favoriteTime, item.playTime, item.createdAt)
 
 const getDownloadTimestamp = (item = {}) =>
-  parseTimestamp(
-    item.completedAt,
-    item.updatedAt,
-    item.createdAt,
-    item.startedAt
-  )
+  parseTimestamp(item.completedAt, item.updatedAt, item.createdAt, item.startedAt)
 
 const getLyricCacheTimestamp = (item = {}) =>
   parseTimestamp(item.time, item.updatedAt, item.createdAt)
@@ -459,10 +393,7 @@ const sanitizePlaylistForSync = (playlist = {}) => {
 
   return {
     ...normalizedPlaylist,
-    tracks: mergeTrackLists(
-      toArray(normalizedPlaylist.tracks).map(sanitizeTrackForSync),
-      []
-    ),
+    tracks: mergeTrackLists(toArray(normalizedPlaylist.tracks).map(sanitizeTrackForSync), []),
   }
 }
 
@@ -480,10 +411,8 @@ const mergePlaylistPair = (localPlaylist, remotePlaylist) => {
 
   const localTimestamp = getPlaylistTimestamp(localPlaylist)
   const remoteTimestamp = getPlaylistTimestamp(remotePlaylist)
-  const preferredPlaylist =
-    localTimestamp >= remoteTimestamp ? localPlaylist : remotePlaylist
-  const fallbackPlaylist =
-    preferredPlaylist === localPlaylist ? remotePlaylist : localPlaylist
+  const preferredPlaylist = localTimestamp >= remoteTimestamp ? localPlaylist : remotePlaylist
+  const fallbackPlaylist = preferredPlaylist === localPlaylist ? remotePlaylist : localPlaylist
   const tracks =
     localTimestamp === remoteTimestamp
       ? mergeTrackLists(localPlaylist.tracks, remotePlaylist.tracks)
@@ -511,8 +440,7 @@ export const mergePlayHistory = (localHistory = [], remoteHistory = []) =>
     normalizeItem: normalizeTrack,
     getId: (item) => item.id,
     getTimestamp: getHistoryTimestamp,
-    sortItems: (left, right) =>
-      getHistoryTimestamp(right) - getHistoryTimestamp(left),
+    sortItems: (left, right) => getHistoryTimestamp(right) - getHistoryTimestamp(left),
     limit: 50,
   })
 
@@ -521,8 +449,7 @@ export const mergeFavorites = (localFavorites = [], remoteFavorites = []) =>
     normalizeItem: normalizeTrack,
     getId: (item) => item.id,
     getTimestamp: getFavoriteTimestamp,
-    sortItems: (left, right) =>
-      getFavoriteTimestamp(right) - getFavoriteTimestamp(left),
+    sortItems: (left, right) => getFavoriteTimestamp(right) - getFavoriteTimestamp(left),
   })
 
 export const mergeDownloads = (localDownloads = [], remoteDownloads = []) =>
@@ -540,8 +467,7 @@ export const mergeDownloads = (localDownloads = [], remoteDownloads = []) =>
 
       return existingPriority > candidatePriority ? existing : candidate
     },
-    sortItems: (left, right) =>
-      getDownloadTimestamp(right) - getDownloadTimestamp(left),
+    sortItems: (left, right) => getDownloadTimestamp(right) - getDownloadTimestamp(left),
   })
 
 export const mergeLyricCaches = (localCaches = [], remoteCaches = []) =>
@@ -549,25 +475,16 @@ export const mergeLyricCaches = (localCaches = [], remoteCaches = []) =>
     normalizeItem: normalizeLyricCache,
     getId: (item) => item.id,
     getTimestamp: getLyricCacheTimestamp,
-    sortItems: (left, right) =>
-      getLyricCacheTimestamp(right) - getLyricCacheTimestamp(left),
+    sortItems: (left, right) => getLyricCacheTimestamp(right) - getLyricCacheTimestamp(left),
     limit: 200,
   })
 
 export const mergePlaylists = (localPlaylists = [], remotePlaylists = []) => {
-  const normalizedLocal = toArray(localPlaylists)
-    .map(normalizePlaylist)
-    .filter(Boolean)
-  const normalizedRemote = toArray(remotePlaylists)
-    .map(normalizePlaylist)
-    .filter(Boolean)
+  const normalizedLocal = toArray(localPlaylists).map(normalizePlaylist).filter(Boolean)
+  const normalizedRemote = toArray(remotePlaylists).map(normalizePlaylist).filter(Boolean)
 
-  const localMap = new Map(
-    normalizedLocal.map((playlist) => [playlist.id, playlist])
-  )
-  const remoteMap = new Map(
-    normalizedRemote.map((playlist) => [playlist.id, playlist])
-  )
+  const localMap = new Map(normalizedLocal.map((playlist) => [playlist.id, playlist]))
+  const remoteMap = new Map(normalizedRemote.map((playlist) => [playlist.id, playlist]))
 
   return buildOrderedIds(normalizedLocal, normalizedRemote)
     .map((id) => mergePlaylistPair(localMap.get(id), remoteMap.get(id)))
@@ -602,8 +519,7 @@ const normalizeCollectionItems = {
   playlists: (items) => toArray(items).map(normalizePlaylist).filter(Boolean),
   favorites: (items) => toArray(items).map(normalizeTrack).filter(Boolean),
   downloads: (items) => toArray(items).map(normalizeDownload).filter(Boolean),
-  lyricCaches: (items) =>
-    toArray(items).map(normalizeLyricCache).filter(Boolean),
+  lyricCaches: (items) => toArray(items).map(normalizeLyricCache).filter(Boolean),
 }
 
 const collectionTimestampGetters = {
@@ -657,27 +573,18 @@ export const mergeSyncMeta = (localMeta = {}, remoteMeta = {}) => {
       const localDeletions = normalizedLocal.deletions[key]
       const remoteDeletions = normalizedRemote.deletions[key]
 
-      return Object.keys({ ...remoteDeletions, ...localDeletions }).reduce(
-        (record, id) => {
-          const latestTimestamp = getLatestIsoTimestamp(
-            localDeletions[id],
-            remoteDeletions[id]
-          )
+      return Object.keys({ ...remoteDeletions, ...localDeletions }).reduce((record, id) => {
+        const latestTimestamp = getLatestIsoTimestamp(localDeletions[id], remoteDeletions[id])
 
-          if (latestTimestamp) {
-            record[id] = latestTimestamp
-          }
+        if (latestTimestamp) {
+          record[id] = latestTimestamp
+        }
 
-          return record
-        },
-        {}
-      )
+        return record
+      }, {})
     }),
     clearedAt: createCollectionRecord((key) =>
-      getLatestIsoTimestamp(
-        normalizedLocal.clearedAt[key],
-        normalizedRemote.clearedAt[key]
-      )
+      getLatestIsoTimestamp(normalizedLocal.clearedAt[key], normalizedRemote.clearedAt[key])
     ),
   }
 }
@@ -693,26 +600,27 @@ const compactSyncMeta = (state = {}) => {
     )
     const clearedAt = parseTimestamp(nextMeta.clearedAt[collectionKey])
 
-    nextMeta.deletions[collectionKey] = Object.entries(
-      nextMeta.deletions[collectionKey]
-    ).reduce((record, [id, deletedAt]) => {
-      const deletedAtTimestamp = parseTimestamp(deletedAt)
-      if (!deletedAtTimestamp) {
-        return record
-      }
+    nextMeta.deletions[collectionKey] = Object.entries(nextMeta.deletions[collectionKey]).reduce(
+      (record, [id, deletedAt]) => {
+        const deletedAtTimestamp = parseTimestamp(deletedAt)
+        if (!deletedAtTimestamp) {
+          return record
+        }
 
-      if (clearedAt && deletedAtTimestamp <= clearedAt) {
-        return record
-      }
+        if (clearedAt && deletedAtTimestamp <= clearedAt) {
+          return record
+        }
 
-      const itemTimestamp = itemTimestamps.get(String(id)) || 0
-      if (itemTimestamp > deletedAtTimestamp) {
-        return record
-      }
+        const itemTimestamp = itemTimestamps.get(String(id)) || 0
+        if (itemTimestamp > deletedAtTimestamp) {
+          return record
+        }
 
-      record[String(id)] = new Date(deletedAtTimestamp).toISOString()
-      return record
-    }, {})
+        record[String(id)] = new Date(deletedAtTimestamp).toISOString()
+        return record
+      },
+      {}
+    )
   })
 
   return {
@@ -727,26 +635,10 @@ const applySyncMetaToState = (state = {}) => {
 
   return {
     ...normalizedState,
-    playHistory: filterDeletedItems(
-      normalizedState.playHistory,
-      'playHistory',
-      syncMeta
-    ),
-    playlists: filterDeletedItems(
-      normalizedState.playlists,
-      'playlists',
-      syncMeta
-    ),
-    favorites: filterDeletedItems(
-      normalizedState.favorites,
-      'favorites',
-      syncMeta
-    ),
-    downloads: filterDeletedItems(
-      normalizedState.downloads,
-      'downloads',
-      syncMeta
-    ),
+    playHistory: filterDeletedItems(normalizedState.playHistory, 'playHistory', syncMeta),
+    playlists: filterDeletedItems(normalizedState.playlists, 'playlists', syncMeta),
+    favorites: filterDeletedItems(normalizedState.favorites, 'favorites', syncMeta),
+    downloads: filterDeletedItems(normalizedState.downloads, 'downloads', syncMeta),
     syncMeta,
   }
 }
@@ -784,23 +676,14 @@ export const writeSyncState = (state = {}, userId = getCurrentSyncUserId()) => {
 export const mergeSyncState = (localState = {}, remoteState = {}) => {
   const normalizedLocal = normalizeSyncStateData(localState)
   const normalizedRemote = normalizeSyncStateData(remoteState)
-  const syncMeta = mergeSyncMeta(
-    normalizedLocal.syncMeta,
-    normalizedRemote.syncMeta
-  )
+  const syncMeta = mergeSyncMeta(normalizedLocal.syncMeta, normalizedRemote.syncMeta)
 
   return applySyncMetaToState({
-    playHistory: mergePlayHistory(
-      normalizedLocal.playHistory,
-      normalizedRemote.playHistory
-    ),
+    playHistory: mergePlayHistory(normalizedLocal.playHistory, normalizedRemote.playHistory),
     playlists: mergePlaylists(normalizedLocal.playlists, normalizedRemote.playlists),
     favorites: mergeFavorites(normalizedLocal.favorites, normalizedRemote.favorites),
     downloads: mergeDownloads(normalizedLocal.downloads, normalizedRemote.downloads),
-    lyricCaches: mergeLyricCaches(
-      normalizedLocal.lyricCaches,
-      normalizedRemote.lyricCaches
-    ),
+    lyricCaches: mergeLyricCaches(normalizedLocal.lyricCaches, normalizedRemote.lyricCaches),
     syncMeta,
   })
 }
@@ -809,19 +692,11 @@ export const getSyncPayload = (state = {}) => {
   const normalizedState = applySyncMetaToState(state)
 
   return {
-    playHistory: normalizedState.playHistory
-      .map(sanitizeTrackForSync)
-      .filter(Boolean),
-    playlists: normalizedState.playlists
-      .map(sanitizePlaylistForSync)
-      .filter(Boolean),
-    favorites: normalizedState.favorites
-      .map(sanitizeTrackForSync)
-      .filter(Boolean),
+    playHistory: normalizedState.playHistory.map(sanitizeTrackForSync).filter(Boolean),
+    playlists: normalizedState.playlists.map(sanitizePlaylistForSync).filter(Boolean),
+    favorites: normalizedState.favorites.map(sanitizeTrackForSync).filter(Boolean),
     downloads: normalizedState.downloads.map(normalizeDownload).filter(Boolean),
-    lyricCaches: normalizedState.lyricCaches
-      .map(normalizeLyricCache)
-      .filter(Boolean),
+    lyricCaches: normalizedState.lyricCaches.map(normalizeLyricCache).filter(Boolean),
     syncMeta: normalizedState.syncMeta,
   }
 }
@@ -836,11 +711,7 @@ const updateStoredSyncMeta = (mutator) => {
   return nextState
 }
 
-export const markItemDeleted = (
-  collectionKey,
-  itemId,
-  deletedAt = new Date().toISOString()
-) => {
+export const markItemDeleted = (collectionKey, itemId, deletedAt = new Date().toISOString()) => {
   if (!SYNC_COLLECTION_KEYS.includes(collectionKey) || itemId == null || itemId === '') {
     return getSyncState()
   }
@@ -858,10 +729,7 @@ export const markItemDeleted = (
   })
 }
 
-export const markCollectionCleared = (
-  collectionKey,
-  clearedAt = new Date().toISOString()
-) => {
+export const markCollectionCleared = (collectionKey, clearedAt = new Date().toISOString()) => {
   if (!SYNC_COLLECTION_KEYS.includes(collectionKey)) {
     return getSyncState()
   }
@@ -879,5 +747,4 @@ export const markCollectionCleared = (
   })
 }
 
-export const serializeSyncState = (state = {}) =>
-  JSON.stringify(getSyncPayload(state))
+export const serializeSyncState = (state = {}) => JSON.stringify(getSyncPayload(state))

@@ -1,10 +1,7 @@
 <template>
-  <component :is="tag"
-             class="highlighted-text">
-    <template v-for="(segment, index) in segments"
-              :key="`${index}-${segment.text}`">
-      <span v-if="segment.highlight"
-            class="search-highlight">{{ segment.text }}</span>
+  <component :is="tag" class="highlighted-text">
+    <template v-for="(segment, index) in segments" :key="`${index}-${segment.text}`">
+      <span v-if="segment.highlight" class="search-highlight">{{ segment.text }}</span>
       <template v-else>{{ segment.text }}</template>
     </template>
   </component>
@@ -29,9 +26,7 @@ const props = defineProps({
   },
 })
 
-const segments = computed(() =>
-  splitTextByKeyword(String(props.text ?? ''), props.keyword)
-)
+const segments = computed(() => splitTextByKeyword(String(props.text ?? ''), props.keyword))
 </script>
 
 <style scoped>

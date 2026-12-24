@@ -1,47 +1,52 @@
 <template>
-  <div class="mini-lyrics"
-       :class="{ 'show': show, 'mobile': isMobile, 'show-buttons': showCloseBtn, 'no-background': !showBackground }"
-       :style="{ 
-         left: position.x + 'px', 
-         top: position.y + 'px',
-         transform: `scale(${scale})`
-       }"
-       ref="miniLyricsRef"
-       @mousedown="startDrag"
-       @touchstart="handleTouchStart"
-       @mouseenter="showCloseBtn = true; showBackground = true"
-       @mouseleave="showCloseBtn = false; showBackground = false">
-    <button class="close-btn"
-            v-if="showCloseBtn"
-            @click.stop="$emit('close')"
-            title="关闭桌面歌词">
-      <Icon icon="mdi:close"
-            width="14"
-            height="14" />
+  <div
+    class="mini-lyrics"
+    :class="{
+      show: show,
+      mobile: isMobile,
+      'show-buttons': showCloseBtn,
+      'no-background': !showBackground,
+    }"
+    :style="{
+      left: position.x + 'px',
+      top: position.y + 'px',
+      transform: `scale(${scale})`,
+    }"
+    ref="miniLyricsRef"
+    @mousedown="startDrag"
+    @touchstart="handleTouchStart"
+    @mouseenter="handleMouseEnter"
+    @mouseleave="handleMouseLeave"
+  >
+    <button
+      class="close-btn"
+      v-if="showCloseBtn"
+      @click.stop="$emit('close')"
+      title="关闭桌面歌词"
+      aria-label="关闭桌面歌词"
+    >
+      <Icon icon="mdi:close" width="14" height="14" />
     </button>
 
-    <button class="resize-btn"
-            v-if="showCloseBtn"
-            @mousedown.stop="startResize"
-            @touchstart.stop="startResize"
-            @click.stop
-            title="调整大小">
-      <Icon icon="mdi:resize-bottom-right"
-            width="14"
-            height="14" />
+    <button
+      class="resize-btn"
+      v-if="showCloseBtn"
+      @mousedown.stop="startResize"
+      @touchstart.stop="startResize"
+      @click.stop
+      title="调整大小"
+      aria-label="调整大小"
+    >
+      <Icon icon="mdi:resize-bottom-right" width="14" height="14" />
     </button>
 
-    <div class="lyrics-display"
-         :style="{ fontSize: fontSize + 'px' }">
-      <transition name="slide-up"
-                  mode="out-in">
-        <div :key="currentLyricIndex"
-             class="current-lyric">
+    <div class="lyrics-display" :style="{ fontSize: fontSize + 'px' }">
+      <transition name="slide-up" mode="out-in">
+        <div :key="currentLyricIndex" class="current-lyric">
           {{ currentLyricText }}
         </div>
       </transition>
-      <div class="next-lyric"
-           v-if="nextLyricText">
+      <div class="next-lyric" v-if="nextLyricText">
         {{ nextLyricText }}
       </div>
     </div>
@@ -51,7 +56,7 @@
 <script setup>
 import { computed, ref, watch, onUnmounted, onMounted } from 'vue'
 import { useAudioStore } from '../stores/audio'
-import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue/offline'
 
 const MINI_LYRICS_SCALE_KEY = 'mini-lyrics-scale'
 
@@ -84,7 +89,9 @@ const resizeStart = ref({ x: 0, y: 0, scale: 1 })
 const showCloseBtn = ref(false)
 const hasMoved = ref(false)
 const mouseDownPos = ref({ x: 0, y: 0 })
-const isMobile = ref(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent))
+const isMobile = ref(
+  /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+)
 const showBackground = ref(true)
 const activeLyricIndex = ref(-1)
 
@@ -132,10 +139,7 @@ const currentLyricText = computed(() => {
 })
 
 const nextLyricText = computed(() => {
-  if (
-    activeLyricIndex.value === -1 ||
-    activeLyricIndex.value >= props.lyrics.length - 1
-  ) {
+  if (activeLyricIndex.value === -1 || activeLyricIndex.value >= props.lyrics.length - 1) {
     return ''
   }
   return props.lyrics[activeLyricIndex.value + 1]?.text || ''
@@ -156,13 +160,23 @@ const getEventCoordinates = (e) => {
   if (e.touches && e.touches.length > 0) {
     return {
       x: e.touches[0].clientX,
-      y: e.touches[0].clientY
+      y: e.touches[0].clientY,
     }
   }
   return {
     x: e.clientX,
-    y: e.clientY
+    y: e.clientY,
   }
+}
+
+const handleMouseEnter = () => {
+  showCloseBtn.value = true
+  showBackground.value = true
+}
+
+const handleMouseLeave = () => {
+  showCloseBtn.value = false
+  showBackground.value = false
 }
 
 const handleTouchStart = (e) => {
@@ -181,14 +195,14 @@ const startDrag = (e) => {
   if (e.target.closest('.close-btn') || e.target.closest('.resize-btn')) return
   isDragging.value = true
   hasMoved.value = false
-  
+
   const coords = getEventCoordinates(e)
   mouseDownPos.value = { x: coords.x, y: coords.y }
   dragStart.value = {
     x: coords.x - position.value.x,
     y: coords.y - position.value.y,
   }
-  
+
   document.addEventListener('mousemove', onDrag)
   document.addEventListener('mouseup', stopDrag)
   document.addEventListener('touchmove', onDrag, { passive: false })
@@ -197,14 +211,13 @@ const startDrag = (e) => {
 
 const onDrag = (e) => {
   if (!isDragging.value) return
-  
+
   e.preventDefault()
 
   const coords = getEventCoordinates(e)
-  
+
   const moveDistance = Math.sqrt(
-    Math.pow(coords.x - mouseDownPos.value.x, 2) +
-      Math.pow(coords.y - mouseDownPos.value.y, 2)
+    Math.pow(coords.x - mouseDownPos.value.x, 2) + Math.pow(coords.y - mouseDownPos.value.y, 2)
   )
 
   if (moveDistance > 5) {
@@ -238,14 +251,14 @@ const stopDrag = () => {
 
 const startResize = (e) => {
   isResizing.value = true
-  
+
   const coords = getEventCoordinates(e)
   resizeStart.value = {
     x: coords.x,
     y: coords.y,
     scale: scale.value,
   }
-  
+
   document.addEventListener('mousemove', onResize)
   document.addEventListener('mouseup', stopResize)
   document.addEventListener('touchmove', onResize, { passive: false })
@@ -254,7 +267,7 @@ const startResize = (e) => {
 
 const onResize = (e) => {
   if (!isResizing.value) return
-  
+
   e.preventDefault()
 
   const coords = getEventCoordinates(e)
@@ -317,9 +330,9 @@ onUnmounted(() => {
   transition: all 0.4s ease;
   cursor: move;
   user-select: none;
-  background: rgba(15, 23, 42, 0.8);
+  background: var(--panel-bg-mid);
   border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--surface-3);
   backdrop-filter: blur(20px);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
 }
@@ -334,8 +347,8 @@ onUnmounted(() => {
 }
 
 .mini-lyrics.no-background:hover {
-  background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--panel-bg-mid);
+  border: 1px solid var(--surface-3);
   backdrop-filter: blur(20px);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
   padding: 24px 36px;
@@ -439,34 +452,44 @@ onUnmounted(() => {
   word-wrap: break-word;
   word-break: break-word;
   overflow-wrap: break-word;
-  text-shadow: 0 0 12px rgba(14, 165, 233, 0.9), 0 0 20px rgba(14, 165, 233, 0.7),
-    0 2px 6px rgba(0, 0, 0, 0.9), 0 0 30px rgba(14, 165, 233, 0.5);
+  text-shadow:
+    0 0 12px rgba(14, 165, 233, 0.9),
+    0 0 20px rgba(14, 165, 233, 0.7),
+    0 2px 6px rgba(0, 0, 0, 0.9),
+    0 0 30px rgba(14, 165, 233, 0.5);
   filter: drop-shadow(0 0 15px rgba(14, 165, 233, 0.6));
   letter-spacing: 0.5px;
   transition: all 0.3s ease;
 }
 
 .current-lyric:hover {
-  text-shadow: 0 0 16px rgba(14, 165, 233, 1), 0 0 24px rgba(14, 165, 233, 0.8),
-    0 2px 8px rgba(0, 0, 0, 0.9), 0 0 40px rgba(14, 165, 233, 0.6);
+  text-shadow:
+    0 0 16px rgba(14, 165, 233, 1),
+    0 0 24px rgba(14, 165, 233, 0.8),
+    0 2px 8px rgba(0, 0, 0, 0.9),
+    0 0 40px rgba(14, 165, 233, 0.6);
   transform: translateY(-2px);
 }
 
 .next-lyric {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text-secondary);
   font-size: 0.85em;
   line-height: 1.6;
   word-wrap: break-word;
   word-break: break-word;
   overflow-wrap: break-word;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.6);
+  text-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.9),
+    0 0 12px rgba(0, 0, 0, 0.6);
   letter-spacing: 0.3px;
   transition: all 0.3s ease;
 }
 
 .next-lyric:hover {
-  color: rgba(255, 255, 255, 0.9);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9), 0 0 16px rgba(0, 0, 0, 0.7);
+  color: var(--text-primary);
+  text-shadow:
+    0 1px 6px rgba(0, 0, 0, 0.9),
+    0 0 16px rgba(0, 0, 0, 0.7);
 }
 
 .slide-up-enter-active,

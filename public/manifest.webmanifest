@@ -1,0 +1,48 @@
+{
+  "name": "Omni-Tune 音乐播放器",
+  "short_name": "Omni-Tune",
+  "description": "浏览器端的 B 站音频播放器，支持播放列表、歌词与云端同步。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#f8fafc",
+  "lang": "zh-CN",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    {
+      "src": "/Muse.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "播放队列",
+      "short_name": "队列",
+      "description": "查看待播队列",
+      "url": "/?tab=queue",
+      "icons": [
+        {
+          "src": "/Muse.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "设置",
+      "short_name": "设置",
+      "description": "打开设置页面",
+      "url": "/settings",
+      "icons": [
+        {
+          "src": "/Muse.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

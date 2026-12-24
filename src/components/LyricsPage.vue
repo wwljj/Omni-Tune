@@ -1,102 +1,161 @@
 <template>
   <transition name="fade">
-    <div v-if="visible"
-         class="lyrics-page-overlay"
-         @click="handleClose">
-      <div class="lyrics-page-container"
-           @click.stop>
+    <div v-if="visible" class="lyrics-page-overlay" @click="handleClose">
+      <div class="lyrics-page-container" @click.stop>
         <div class="lyrics-page-header">
           <div class="track-info">
-            <img v-if="currentTrack?.cover"
-                 :src="getProxyUrl(currentTrack?.cover)"
-                 alt="封面"
-                 class="track-cover"
-                 referrerPolicy="no-referrer" />
-            <div v-else
-                 class="track-cover default-cover">
-              <Icon icon="mdi:music-note"
-                    width="32"
-                    height="32" />
+            <img
+              v-if="currentTrack?.cover"
+              :src="getProxyUrl(currentTrack?.cover)"
+              alt="封面"
+              class="track-cover"
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              decoding="async"
+            />
+            <div v-else class="track-cover default-cover">
+              <Icon icon="mdi:music-note" width="32" height="32" />
             </div>
             <div class="track-details">
-              <HighlightedText tag="h2"
-                               class="track-title"
-                               :text="currentTrack?.title || '未播放'" />
+              <HighlightedText
+                tag="h2"
+                class="track-title"
+                :text="currentTrack?.title || '未播放'"
+              />
               <p class="track-artist">{{ currentTrack?.artist || '未知艺术家' }}</p>
             </div>
           </div>
           <div class="header-actions">
-            <button class="action-btn"
-                    @click="audioStore.isPlaying ? audioStore.pauseAudio() : audioStore.resumeAudio()"
-                    :title="audioStore.isPlaying ? '暂停' : '播放'">
-              <Icon :icon="audioStore.isPlaying ? 'mdi:pause' : 'mdi:play'"
-                    width="20"
-                    height="20" />
+            <button
+              class="action-btn"
+              @click="audioStore.isPlaying ? audioStore.pauseAudio() : audioStore.resumeAudio()"
+              :title="audioStore.isPlaying ? '暂停' : '播放'"
+              :aria-label="audioStore.isPlaying ? '暂停' : '播放'"
+            >
+              <Icon
+                :icon="audioStore.isPlaying ? 'mdi:pause' : 'mdi:play'"
+                width="20"
+                height="20"
+              />
             </button>
-            <button class="action-btn"
-                    @click="openSearchModal"
-                    title="搜索歌词">
-              <Icon icon="mdi:magnify"
-                    width="20"
-                    height="20" />
+            <button
+              class="action-btn"
+              @click="openSearchModal"
+              title="搜索歌词"
+              aria-label="搜索歌词"
+            >
+              <Icon icon="mdi:magnify" width="20" height="20" />
             </button>
-            <button class="action-btn"
-                    @click="openEditorModal"
-                    title="导入 LRC 歌词">
-              <Icon icon="mdi:pencil"
-                    width="20"
-                    height="20" />
+            <button
+              class="action-btn"
+              @click="openEditorModal"
+              title="导入 LRC 歌词"
+              aria-label="导入 LRC 歌词"
+            >
+              <Icon icon="mdi:pencil" width="20" height="20" />
             </button>
-            <button class="action-btn"
-                    :class="{ 'active': showSettings }"
-                    @click="showSettings = !showSettings"
-                    title="设置">
-              <Icon icon="mdi:cog"
-                    width="20"
-                    height="20" />
+            <button
+              class="action-btn"
+              :class="{ active: showSettings }"
+              @click="showSettings = !showSettings"
+              title="设置"
+              aria-label="设置"
+            >
+              <Icon icon="mdi:cog" width="20" height="20" />
             </button>
-            <button class="close-btn"
-                    @click="handleClose"
-                    title="关闭">
-              <Icon icon="mdi:close"
-                    width="24"
-                    height="24" />
+            <button class="close-btn" @click="handleClose" title="关闭" aria-label="关闭">
+              <Icon icon="mdi:close" width="24" height="24" />
             </button>
           </div>
         </div>
 
         <transition name="slide">
-          <div v-if="showSettings"
-               class="settings-panel">
-            <button class="settings-close-btn"
-                    @click="showSettings = false"
-                    title="关闭设置">
-              <Icon icon="mdi:close"
-                    width="18"
-                    height="18" />
+          <div v-if="showSettings" class="settings-panel">
+            <button
+              class="settings-close-btn"
+              @click="showSettings = false"
+              title="关闭设置"
+              aria-label="关闭设置"
+            >
+              <Icon icon="mdi:close" width="18" height="18" />
             </button>
             <div class="setting-item">
               <label>字体大小</label>
               <div class="font-size-control">
-                <input type="range"
-                       v-model.number="fontSize"
-                       min="16"
-                       max="48"
-                       step="1"
-                       class="font-slider" />
+                <input
+                  type="range"
+                  v-model.number="fontSize"
+                  min="16"
+                  max="48"
+                  step="1"
+                  class="font-slider"
+                />
                 <span class="font-size-value">{{ fontSize }}px</span>
               </div>
             </div>
-            <div v-if="lyrics.length > 0 && !isMobileClient"
-                 class="setting-item">
+            <div class="setting-item">
+              <label>歌词偏移</label>
+              <div class="offset-control">
+                <button
+                  class="offset-btn"
+                  type="button"
+                  aria-label="歌词提前 0.5 秒"
+                  @click="adjustLyricOffset(-500)"
+                >
+                  -0.5s
+                </button>
+                <span class="offset-value">{{ formattedLyricOffset }}</span>
+                <button
+                  class="offset-btn"
+                  type="button"
+                  aria-label="歌词延后 0.5 秒"
+                  @click="adjustLyricOffset(500)"
+                >
+                  +0.5s
+                </button>
+                <button
+                  v-if="lyricOffsetMs !== 0"
+                  class="offset-reset"
+                  type="button"
+                  @click="resetLyricOffset"
+                >
+                  重置
+                </button>
+              </div>
+              <p class="offset-hint">快捷键：Shift + ← / → 微调 0.1 秒</p>
+            </div>
+            <div v-if="hasTranslation" class="setting-item">
+              <label>双语歌词</label>
+              <div class="mini-mode-control">
+                <button
+                  class="mini-mode-btn"
+                  type="button"
+                  :class="{ active: showTranslation }"
+                  @click="toggleTranslation"
+                >
+                  <Icon
+                    :icon="showTranslation ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'"
+                    width="20"
+                    height="20"
+                  />
+                  <span>{{ showTranslation ? '已显示译文' : '已隐藏译文' }}</span>
+                </button>
+              </div>
+              <p class="translation-source-hint">译文来源：{{ lyricTranslationSource }}</p>
+            </div>
+            <div v-if="lyrics.length > 0 && !isMobileClient" class="setting-item">
               <label>迷你歌词模式</label>
               <div class="mini-mode-control">
-                <button @click="toggleMiniLyrics"
-                        class="mini-mode-btn"
-                        :class="{ 'active': showMiniLyrics }">
-                  <Icon :icon="showMiniLyrics ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'"
-                        width="20"
-                        height="20" />
+                <button
+                  @click="toggleMiniLyrics"
+                  class="mini-mode-btn"
+                  :class="{ active: showMiniLyrics }"
+                >
+                  <Icon
+                    :icon="showMiniLyrics ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'"
+                    width="20"
+                    height="20"
+                  />
                   <span>{{ showMiniLyrics ? '已开启' : '未开启' }}</span>
                 </button>
               </div>
@@ -104,12 +163,10 @@
             <div class="setting-item">
               <label>歌词工具</label>
               <div class="cache-controls">
-                <button class="cache-btn secondary"
-                        @click="openSearchModal">
+                <button class="cache-btn secondary" @click="openSearchModal">
                   <span>搜索歌词</span>
                 </button>
-                <button class="cache-btn secondary"
-                        @click="openEditorModal">
+                <button class="cache-btn secondary" @click="openEditorModal">
                   <span>导入 LRC</span>
                 </button>
               </div>
@@ -117,18 +174,16 @@
             <div class="setting-item">
               <label>歌词缓存 (共 {{ cacheCount }} 首)</label>
               <div class="cache-controls">
-                <button v-if="isCurrentCached"
-                        @click="clearCurrentCache"
-                        class="cache-btn secondary"
-                        title="删除后可重新搜索歌词">
-                  <Icon icon="mdi:refresh"
-                        width="18"
-                        height="18" />
+                <button
+                  v-if="isCurrentCached"
+                  @click="clearCurrentCache"
+                  class="cache-btn secondary"
+                  title="删除后可重新搜索歌词"
+                >
+                  <Icon icon="mdi:refresh" width="18" height="18" />
                   <span>重新搜索</span>
                 </button>
-                <button v-if="cacheCount > 0"
-                        @click="clearAllCache"
-                        class="cache-btn danger">
+                <button v-if="cacheCount > 0" @click="clearAllCache" class="cache-btn danger">
                   <span>清空全部缓存</span>
                 </button>
               </div>
@@ -136,62 +191,66 @@
           </div>
         </transition>
 
-        <div v-if="loading"
-             class="loading-state">
+        <div v-if="loading" class="loading-state">
           <div class="loading-spinner"></div>
           <p>加载歌词中...</p>
         </div>
 
-        <div v-else-if="lyrics.length === 0"
-             class="empty-state">
-          <Icon icon="mdi:music-note-outline"
-                width="64"
-                height="64"
-                class="empty-icon" />
+        <div v-else-if="lyrics.length === 0" class="empty-state">
+          <Icon icon="mdi:music-note-outline" width="64" height="64" class="empty-icon" />
           <p>暂无歌词</p>
           <div class="empty-actions">
-            <button class="search-lyrics-btn"
-                    @click="openSearchModal">
-              <Icon icon="mdi:magnify"
-                    width="20"
-                    height="20" />
+            <button class="search-lyrics-btn" @click="openSearchModal">
+              <Icon icon="mdi:magnify" width="20" height="20" />
               搜索歌词
             </button>
-            <button class="manual-lyrics-btn"
-                    @click="openEditorModal">
-              导入 LRC
-            </button>
+            <button class="manual-lyrics-btn" @click="openEditorModal">导入 LRC</button>
           </div>
         </div>
 
-        <div v-else
-             class="lyrics-content"
-             :style="{ fontSize: fontSize + 'px' }"
-             ref="lyricsContainer"
-             @scroll="handleUserScroll"
-             @mousedown="handleMouseDown">
-          <div v-for="(line, index) in lyrics"
-               :key="index"
-               :ref="el => setLineRef(el, index)"
-               class="lyric-line"
-               :class="{ 'active': activeLyricIndex === index }"
-               @click="handleLineClick(line.time)">
-            {{ line.text }}
+        <div
+          v-else
+          class="lyrics-content"
+          :style="{ fontSize: fontSize + 'px' }"
+          ref="lyricsContainer"
+          @scroll="handleUserScroll"
+          @mousedown="handleMouseDown"
+        >
+          <div
+            v-for="(line, index) in lyrics"
+            :key="index"
+            :ref="(el) => setLineRef(el, index)"
+            class="lyric-line"
+            :class="{
+              active: activeLyricIndex === index,
+              'has-translation': showTranslation && line.translation,
+            }"
+            @click="handleLineClick(line.time)"
+          >
+            <div class="lyric-text">{{ line.text }}</div>
+            <div v-if="showTranslation && line.translation" class="lyric-translation">
+              {{ line.translation }}
+            </div>
           </div>
         </div>
 
-        <LyricsSearchModal v-if="showSearchModal"
-                           :key="searchModalKey"
-                           :title="audioStore.searchKeyword || currentTrack?.title"
-                           artist=""
-                           :auto-search="!hasAutoSearched"
-                           @close="handleSearchModalClose"
-                           @select="handleSelectLyrics" />
-        <LyricsEditorModal v-if="showEditorModal"
-                           :track-title="currentTrack?.title || ''"
-                           :existing-lyrics="lyrics"
-                           @close="showEditorModal = false"
-                           @save="handleManualSave" />
+        <LyricsSearchModal
+          v-if="showSearchModal"
+          :key="searchModalKey"
+          :title="audioStore.searchKeyword || currentTrack?.title"
+          artist=""
+          :duration="Number(currentTrack?.duration) || 0"
+          :auto-search="!hasAutoSearched"
+          @close="handleSearchModalClose"
+          @select="handleSelectLyrics"
+        />
+        <LyricsEditorModal
+          v-if="showEditorModal"
+          :track-title="currentTrack?.title || ''"
+          :existing-lyrics="lyrics"
+          @close="showEditorModal = false"
+          @save="handleManualSave"
+        />
       </div>
     </div>
   </transition>
@@ -204,14 +263,15 @@ import lyricsApi from '../api/lyrics'
 import { isMobileDevice } from '../config/api'
 import LyricsSearchModal from './LyricsSearchModal.vue'
 import LyricsEditorModal from './LyricsEditorModal.vue'
-import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue/offline'
 import HighlightedText from './HighlightedText.vue'
 import { getProxyUrl } from '../utils/media'
+import { convertTraditionalLines, convertTraditionalText } from '../utils/chineseText'
 import {
-  convertTraditionalLines,
-  convertTraditionalText,
-} from '../utils/chineseText'
-import { normalizeLyricsLines, parseSyncedLyricsContent } from '../utils/lyrics'
+  normalizeLyricsLines,
+  parseLrcWithTranslation,
+  parseSyncedLyricsContent,
+} from '../utils/lyrics'
 import {
   getLyricCache,
   hasLyricCache,
@@ -222,6 +282,13 @@ import {
 } from '../utils/lyricCache'
 import { markCollectionCleared, markItemDeleted } from '../utils/syncData'
 import { toastSuccess } from '../utils/toast'
+import {
+  LYRIC_OFFSET_STEP_MS,
+  clampLyricOffset,
+  formatLyricOffset,
+  loadLyricOffsetMs,
+  saveLyricOffsetMs,
+} from '../utils/lyricOffset'
 
 const props = defineProps({
   visible: {
@@ -234,8 +301,22 @@ const emit = defineEmits(['close', 'toggle-mini-lyrics'])
 
 const audioStore = useAudioStore()
 const isMobileClient = typeof window !== 'undefined' && isMobileDevice()
-const convertLyricsLines = async (lines) =>
-  normalizeLyricsLines(convertTraditionalLines(lines))
+const convertLyricsLines = async (lines) => normalizeLyricsLines(convertTraditionalLines(lines))
+
+// 从 LRC 原文解析歌词；若包含 [译] 行则一并配对出 translation
+const resolveSyncedLyrics = async (rawSyncedLyrics, parsedFallback = null) => {
+  const rawText = String(rawSyncedLyrics || '')
+  if (rawText.includes('[译]') || rawText.includes('[翻译]')) {
+    const { lines, translations } = parseLrcWithTranslation(rawText)
+    if (translations.length > 0 && lines.length > 0) {
+      return normalizeLyricsLines(convertTraditionalLines(lines))
+    }
+  }
+  if (Array.isArray(parsedFallback)) {
+    return convertLyricsLines(parsedFallback)
+  }
+  return convertLyricsLines(parseSyncedLyricsContent(rawText))
+}
 
 const lyrics = ref([])
 const fontSize = ref(24)
@@ -257,10 +338,28 @@ const hasDragged = ref(false)
 let scrollTimeout = null
 let scrollAnimationFrame = null
 const DRAG_THRESHOLD = 5
+const LYRIC_TRANSLATION_STORAGE_KEY = 'lyrics-show-translation'
+
+const lyricOffsetMs = ref(loadLyricOffsetMs())
+const showTranslation = ref(
+  (() => {
+    try {
+      return localStorage.getItem(LYRIC_TRANSLATION_STORAGE_KEY) !== '0'
+    } catch (error) {
+      return true
+    }
+  })()
+)
+const formattedLyricOffset = computed(() => formatLyricOffset(lyricOffsetMs.value))
+const hasTranslation = computed(() =>
+  lyrics.value.some((line) => Boolean(line && line.translation))
+)
+const lyricTranslationSource = ref('')
 
 const currentTrack = computed(() => audioStore.currentAudio)
 const currentTime = computed(() => audioStore.currentTime)
 const currentMs = computed(() => currentTime.value * 1000)
+const effectiveLyricTimeMs = computed(() => currentMs.value - lyricOffsetMs.value)
 
 const cacheCount = computed(() => getLyricCacheCount())
 
@@ -281,9 +380,7 @@ const clearCurrentCache = () => {
 }
 
 const clearAllCache = () => {
-  if (
-    confirm('确定要清空全部歌词缓存吗？\n\n清空后所有歌曲都需要重新搜索歌词？')
-  ) {
+  if (confirm('确定要清空全部歌词缓存吗？\n\n清空后所有歌曲都需要重新搜索歌词？')) {
     clearLyricCache()
     markCollectionCleared('lyricCaches')
     lyrics.value = []
@@ -291,10 +388,7 @@ const clearAllCache = () => {
   }
 }
 
-const applyLyricsToCurrentTrack = (
-  parsedLyrics = [],
-  title = currentTrack.value?.title
-) => {
+const applyLyricsToCurrentTrack = (parsedLyrics = [], title = currentTrack.value?.title) => {
   const normalizedLyrics = normalizeLyricsLines(parsedLyrics)
   lyrics.value = normalizedLyrics
   syncActiveLyricIndex()
@@ -316,6 +410,7 @@ const loadLyricsFromCache = (track = currentTrack.value) => {
   if (localCache?.lyrics?.length) {
     lyrics.value = localCache.lyrics
     hasAutoSearched.value = true
+    lyricTranslationSource.value = '歌词缓存（LRC [译] 标记）'
     syncActiveLyricIndex()
 
     if (localCache.title) {
@@ -333,6 +428,7 @@ const loadLyricsFromCache = (track = currentTrack.value) => {
   if (cachedLyrics?.length) {
     lyrics.value = cachedLyrics
     hasAutoSearched.value = true
+    lyricTranslationSource.value = '歌词缓存（LRC [译] 标记）'
     syncActiveLyricIndex()
     return true
   }
@@ -346,7 +442,7 @@ const setLineRef = (el, index) => {
   }
 }
 
-const resolveActiveLyricIndex = (timeMs = currentMs.value) => {
+const resolveActiveLyricIndex = (timeMs = effectiveLyricTimeMs.value) => {
   if (!lyrics.value.length) {
     return -1
   }
@@ -389,7 +485,7 @@ const resolveActiveLyricIndex = (timeMs = currentMs.value) => {
   return result
 }
 
-const syncActiveLyricIndex = (timeMs = currentMs.value) => {
+const syncActiveLyricIndex = (timeMs = effectiveLyricTimeMs.value) => {
   activeLyricIndex.value = resolveActiveLyricIndex(timeMs)
 }
 
@@ -425,7 +521,7 @@ const handleSearchModalClose = () => {
 }
 
 const seekToLine = (time) => {
-  const seekTime = time / 1000
+  const seekTime = (time + lyricOffsetMs.value) / 1000
   if (seekTime >= 0) {
     isUserScrolling.value = false
     if (scrollTimeout) {
@@ -439,6 +535,26 @@ const seekToLine = (time) => {
 const handleLineClick = (time) => {
   if (hasDragged.value) return
   seekToLine(time)
+}
+
+const adjustLyricOffset = (deltaMs) => {
+  const next = clampLyricOffset(lyricOffsetMs.value + deltaMs)
+  lyricOffsetMs.value = next
+  saveLyricOffsetMs(next)
+  syncActiveLyricIndex()
+}
+
+const resetLyricOffset = () => {
+  lyricOffsetMs.value = 0
+  saveLyricOffsetMs(0)
+  syncActiveLyricIndex()
+}
+
+const toggleTranslation = () => {
+  showTranslation.value = !showTranslation.value
+  try {
+    localStorage.setItem(LYRIC_TRANSLATION_STORAGE_KEY, showTranslation.value ? '1' : '0')
+  } catch (error) {}
 }
 
 const queueScrollToActiveLine = () => {
@@ -464,11 +580,7 @@ const scrollToActiveLine = () => {
 
   const activeIndex = activeLyricIndex.value
 
-  if (
-    activeIndex !== -1 &&
-    lineRefs.value[activeIndex] &&
-    lyricsContainer.value
-  ) {
+  if (activeIndex !== -1 && lineRefs.value[activeIndex] && lyricsContainer.value) {
     const lineEl = lineRefs.value[activeIndex]
     const container = lyricsContainer.value
 
@@ -557,18 +669,15 @@ const handleSelectLyrics = async (lyricsData) => {
   if (lyricsData.parsedLyrics) {
     parsedLyrics = await convertLyricsLines(lyricsData.parsedLyrics)
   } else if (lyricsData.syncedLyrics) {
-    const result = await lyricsApi.parseLyrics(lyricsData.syncedLyrics)
-    if (result.success) {
-      parsedLyrics = await convertLyricsLines(result.data)
-    } else {
-      parsedLyrics = await convertLyricsLines(
-        parseSyncedLyricsContent(lyricsData.syncedLyrics)
-      )
-    }
+    const result = await lyricsApi
+      .parseLyrics(lyricsData.syncedLyrics)
+      .catch(() => ({ success: false }))
+    parsedLyrics = await resolveSyncedLyrics(
+      lyricsData.syncedLyrics,
+      result.success ? result.data : null
+    )
   } else if (lyricsData.plainLyrics) {
-    const lines = lyricsData.plainLyrics
-      .split('\n')
-      .filter((line) => line.trim())
+    const lines = lyricsData.plainLyrics.split('\n').filter((line) => line.trim())
     parsedLyrics = normalizeLyricsLines(
       lines.map((text, index) => ({
         time: index * 5000,
@@ -577,68 +686,18 @@ const handleSelectLyrics = async (lyricsData) => {
     )
   }
 
-  const cleanTitle =
-    lyricsData.title || lyricsData.song || currentTrack.value?.title
+  const cleanTitle = lyricsData.title || lyricsData.song || currentTrack.value?.title
+  const sourceLabel = lyricsData.source === 'netease' ? '网易云（含双语）' : 'LRCLIB 歌词库'
+  lyricTranslationSource.value = `搜索（${sourceLabel}）`
   applyLyricsToCurrentTrack(parsedLyrics, cleanTitle)
 }
 
-const handleManualSave = ({
-  title = currentTrack.value?.title,
-  parsedLyrics = [],
-}) => {
+const handleManualSave = ({ title = currentTrack.value?.title, parsedLyrics = [] }) => {
   showEditorModal.value = false
   hasAutoSearched.value = true
+  lyricTranslationSource.value = '手动导入（LRC [译] 标记）'
   applyLyricsToCurrentTrack(parsedLyrics, title)
   toastSuccess('歌词已保存到缓存，下次可直接复用')
-}
-
-const fetchLyrics = async () => {
-  if (!currentTrack.value) return
-
-  loading.value = true
-
-  try {
-    const result = await lyricsApi.searchLyrics(
-      currentTrack.value.title,
-      currentTrack.value.artist
-    )
-
-    if (result.success && result.data.length > 0) {
-      const firstResult = result.data[0]
-      let parsedLyrics = []
-
-      if (firstResult.syncedLyrics) {
-        const parseResult = await lyricsApi.parseLyrics(
-          firstResult.syncedLyrics
-        )
-        if (parseResult.success) {
-          parsedLyrics = await convertLyricsLines(parseResult.data)
-        } else {
-          parsedLyrics = await convertLyricsLines(
-            parseSyncedLyricsContent(firstResult.syncedLyrics)
-          )
-        }
-      } else if (firstResult.plainLyrics) {
-        const lines = firstResult.plainLyrics
-          .split('\n')
-          .filter((line) => line.trim())
-        parsedLyrics = normalizeLyricsLines(
-          lines.map((text, index) => ({
-            time: index * 5000,
-            text: convertTraditionalText(text.trim()),
-          }))
-        )
-      }
-
-      applyLyricsToCurrentTrack(
-        parsedLyrics,
-        firstResult.title || currentTrack.value.title
-      )
-    }
-  } catch (error) {
-  } finally {
-    loading.value = false
-  }
 }
 
 watch(currentTrack, () => {
@@ -646,13 +705,14 @@ watch(currentTrack, () => {
   lineRefs.value = {}
   activeLyricIndex.value = -1
   hasAutoSearched.value = false
+  lyricTranslationSource.value = ''
 
   if (currentTrack.value) {
     loadLyricsFromCache(currentTrack.value)
   }
 })
 
-watch(currentMs, (timeMs) => {
+watch(effectiveLyricTimeMs, (timeMs) => {
   if (!props.visible || lyrics.value.length === 0) {
     return
   }
@@ -674,12 +734,102 @@ watch(
     } else {
       activeLyricIndex.value = -1
     }
+    if (newVal) {
+      void requestScreenWakeLock()
+    } else {
+      releaseScreenWakeLock()
+    }
   }
 )
+
+// 歌词页打开时保持屏幕常亮（Wake Lock），免得盯词时自动锁屏
+let screenWakeLock = null
+
+const requestScreenWakeLock = async () => {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.wakeLock ||
+    typeof navigator.wakeLock.request !== 'function'
+  ) {
+    return
+  }
+  try {
+    screenWakeLock = await navigator.wakeLock.request('screen')
+    screenWakeLock.addEventListener?.('release', () => {
+      screenWakeLock = null
+    })
+  } catch {}
+}
+
+const releaseScreenWakeLock = () => {
+  if (screenWakeLock && typeof screenWakeLock.release === 'function') {
+    try {
+      screenWakeLock.release().catch(() => undefined)
+    } catch {}
+  }
+  screenWakeLock = null
+}
+
+const handleWakeLockVisibilityChange = () => {
+  if (
+    typeof document !== 'undefined' &&
+    document.visibilityState === 'visible' &&
+    props.visible &&
+    !screenWakeLock
+  ) {
+    void requestScreenWakeLock()
+  }
+}
+
+const isLyricOffsetEditableTarget = (target) => {
+  if (!(target instanceof Element)) {
+    return false
+  }
+  if (target.isContentEditable) {
+    return true
+  }
+  return Boolean(
+    target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')
+  )
+}
+
+const handleLyricOffsetKeydown = (event) => {
+  if (!props.visible || event.defaultPrevented || event.isComposing) {
+    return
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) {
+    return
+  }
+  if (showSearchModal.value || showEditorModal.value || showSettings.value) {
+    return
+  }
+  if (isLyricOffsetEditableTarget(event.target)) {
+    return
+  }
+  if (!event.shiftKey) {
+    return
+  }
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+    return
+  }
+
+  event.preventDefault()
+  adjustLyricOffset(event.key === 'ArrowLeft' ? -LYRIC_OFFSET_STEP_MS : LYRIC_OFFSET_STEP_MS)
+}
 
 onMounted(() => {
   if (currentTrack.value && props.visible) {
     loadLyricsFromCache(currentTrack.value)
+  }
+
+  if (props.visible) {
+    void requestScreenWakeLock()
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleWakeLockVisibilityChange)
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', handleLyricOffsetKeydown)
   }
 
   if (!isMobileClient) {
@@ -703,6 +853,13 @@ onUnmounted(() => {
     document.removeEventListener('mouseup', handleMouseUp)
     document.removeEventListener('mousemove', handleMouseMove)
   }
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleWakeLockVisibilityChange)
+  }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', handleLyricOffsetKeydown)
+  }
+  releaseScreenWakeLock()
 })
 </script>
 
@@ -710,10 +867,9 @@ onUnmounted(() => {
 .lyrics-page-overlay {
   position: fixed;
   inset: 0;
-  background: linear-gradient(
-    135deg,
-    rgba(0, 0, 0, 0.95) 0%,
-    rgba(10, 15, 25, 0.9) 100%
+  background: var(
+    --lyrics-overlay-bg,
+    linear-gradient(135deg, rgba(0, 0, 0, 0.95) 0%, rgba(10, 15, 25, 0.9) 100%)
   );
   backdrop-filter: blur(22px);
   display: flex;
@@ -725,32 +881,29 @@ onUnmounted(() => {
 }
 
 .lyrics-page-container {
-  background: rgba(15, 23, 42, 0.8);
+  background: var(--panel-bg-mid);
   border-radius: 24px;
   width: 100%;
   max-width: 950px;
   max-height: min(
     90vh,
-    calc(
-      var(--app-viewport-height) - 40px - var(--safe-area-top) -
-        var(--safe-area-bottom)
-    )
+    calc(var(--app-viewport-height) - 40px - var(--safe-area-top) - var(--safe-area-bottom))
   );
   display: flex;
   flex-direction: column;
   box-shadow: 0 25px 80px rgba(0, 0, 0, 0.6);
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--surface-3);
   backdrop-filter: blur(18px);
 }
 
 .lyrics-page-header {
   padding: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid var(--surface-2);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: rgba(30, 41, 59, 0.6);
+  background: var(--panel-bg-soft);
   backdrop-filter: blur(18px);
 }
 
@@ -823,7 +976,7 @@ onUnmounted(() => {
   height: 40px;
   border-radius: 12px;
   border: none;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -851,7 +1004,7 @@ onUnmounted(() => {
   height: 44px;
   border-radius: 12px;
   border: none;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -872,8 +1025,8 @@ onUnmounted(() => {
   position: relative;
   padding: 24px 40px;
   padding-top: 56px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  background: rgba(30, 41, 59, 0.6);
+  border-bottom: 1px solid var(--surface-2);
+  background: var(--panel-bg-soft);
   backdrop-filter: blur(18px);
 }
 
@@ -888,7 +1041,7 @@ onUnmounted(() => {
   justify-content: center;
   border-radius: 12px;
   border: none;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
   color: var(--text-muted);
   cursor: pointer;
   transition: all 0.3s ease;
@@ -896,7 +1049,7 @@ onUnmounted(() => {
 }
 
 .settings-close-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-3);
   color: var(--text-primary);
   transform: scale(1.1);
 }
@@ -929,14 +1082,14 @@ onUnmounted(() => {
   flex: 1;
   height: 10px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-3);
   outline: none;
   cursor: pointer;
   transition: all 0.3s ease;
 }
 
 .font-slider:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--surface-hover);
 }
 
 .font-slider::-webkit-slider-thumb {
@@ -974,8 +1127,8 @@ onUnmounted(() => {
   gap: 12px;
   padding: 12px 20px;
   border-radius: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid var(--surface-3);
+  background: var(--surface-2);
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1010,8 +1163,8 @@ onUnmounted(() => {
   gap: 10px;
   padding: 12px 18px;
   border-radius: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid var(--surface-3);
+  background: var(--surface-2);
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1052,7 +1205,7 @@ onUnmounted(() => {
 .loading-spinner {
   width: 60px;
   height: 60px;
-  border: 5px solid rgba(255, 255, 255, 0.1);
+  border: 5px solid var(--surface-3);
   border-top: 5px solid var(--primary);
   border-radius: 50%;
   animation: spin 1s linear infinite;
@@ -1111,8 +1264,8 @@ onUnmounted(() => {
 .manual-lyrics-btn {
   padding: 14px 28px;
   border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--surface-3);
+  background: var(--surface-2);
   color: var(--text-primary);
   font-size: 18px;
   font-weight: 600;
@@ -1122,7 +1275,7 @@ onUnmounted(() => {
 
 .manual-lyrics-btn:hover {
   transform: translateY(-3px);
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--surface-3);
 }
 
 .lyrics-content {
@@ -1133,7 +1286,7 @@ onUnmounted(() => {
   -ms-overflow-style: none;
   cursor: grab;
   user-select: none;
-  background: rgba(10, 15, 25, 0.4);
+  background: var(--surface-1);
 }
 
 .lyrics-content:active {
@@ -1146,7 +1299,7 @@ onUnmounted(() => {
 
 .lyric-line {
   padding: 10px;
-  color: var(--text-muted);
+  color: var(--lyric-color, var(--text-muted));
   transition: all 0.4s ease;
   line-height: 2;
   word-wrap: break-word;
@@ -1158,8 +1311,75 @@ onUnmounted(() => {
 }
 
 .lyric-line:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-1);
   transform: translateX(4px);
+}
+
+.lyric-text {
+  line-height: 2;
+}
+
+.lyric-translation {
+  margin-top: 4px;
+  font-size: 0.68em;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--lyric-translation-color, var(--text-muted));
+  opacity: 0.95;
+}
+
+.lyric-line.active .lyric-translation {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.translation-source-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.offset-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.offset-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.offset-btn,
+.offset-reset {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--surface-3);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.offset-btn:hover,
+.offset-reset:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.offset-value {
+  min-width: 52px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .lyric-line.active {

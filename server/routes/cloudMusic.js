@@ -1,151 +1,132 @@
-const express = require('express');
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const multer = require('multer');
-const { resolveAuthorizedUserId } = require('../utils/requestUser');
-const { getRequestBaseUrl } = require('../utils/publicBaseUrl');
-const logger = require('../utils/logger');
-const {
-  normalizeAudioMimeType,
-  streamAudioFile,
-} = require('../utils/audioStream');
+const express = require('express')
+const fs = require('fs')
+const path = require('path')
+const crypto = require('crypto')
+const multer = require('multer')
+const { resolveAuthorizedUserId } = require('../utils/requestUser')
+const logger = require('../utils/logger')
+const { normalizeAudioMimeType, streamAudioFile } = require('../utils/audioStream')
 const {
   APPLE_PLAYBACK_EXTENSION,
   APPLE_PLAYBACK_MIME,
   ensureNormalizedPlaybackFile,
-} = require('../utils/audioNormalize');
+} = require('../utils/audioNormalize')
 const {
   enqueueNormalizationJob,
   NORMALIZATION_JOB_PRIORITY,
-} = require('../utils/normalizationQueue');
+} = require('../utils/normalizationQueue')
 
-const router = express.Router();
+const router = express.Router()
 
-const UPLOAD_ROOT = path.join(__dirname, '../uploads/cloud-music');
-const TEMP_DIR = path.join(__dirname, '../temp');
-const STATE_FILE = path.join(TEMP_DIR, 'cloud-music-state.json');
-const cloudTrackStore = new Map();
-const NORMALIZATION_RETRY_COOLDOWN_MS = 10 * 60 * 1000;
+const UPLOAD_ROOT = path.join(__dirname, '../uploads/cloud-music')
+const TEMP_DIR = path.join(__dirname, '../temp')
+const STATE_FILE = path.join(TEMP_DIR, 'cloud-music-state.json')
+const cloudTrackStore = new Map()
+const NORMALIZATION_RETRY_COOLDOWN_MS = 10 * 60 * 1000
 
-fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
-fs.mkdirSync(TEMP_DIR, { recursive: true });
+fs.mkdirSync(UPLOAD_ROOT, { recursive: true })
+fs.mkdirSync(TEMP_DIR, { recursive: true })
 
 const createId = () =>
   typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
-    : crypto.randomBytes(16).toString('hex');
+    : crypto.randomBytes(16).toString('hex')
 
 const sanitizePathSegment = (value = '') => {
   const normalized = String(value || '')
     .trim()
     .replace(/[^a-zA-Z0-9_-]/g, '_')
-    .slice(0, 80);
+    .slice(0, 80)
 
-  return normalized || 'user';
-};
+  return normalized || 'user'
+}
 
 const sanitizeText = (value, fallback = '') => {
-  const normalized = String(value || '').trim();
-  return normalized || fallback;
-};
+  const normalized = String(value || '').trim()
+  return normalized || fallback
+}
 
 const getCloudTrackContentKey = (track = {}) => {
-  const title = sanitizeText(track.title, 'untitled').toLowerCase();
-  const artist = sanitizeText(track.artist, 'unknown').toLowerCase();
-  const duration = Math.round(Number(track.duration) || 0);
-  return `${title}::${artist}::${duration}`;
-};
+  const title = sanitizeText(track.title, 'untitled').toLowerCase()
+  const artist = sanitizeText(track.artist, 'unknown').toLowerCase()
+  const duration = Math.round(Number(track.duration) || 0)
+  return `${title}::${artist}::${duration}`
+}
 
 const getFileExtension = (file) => {
-  const originalExt = path.extname(file?.originalname || '').toLowerCase();
+  const originalExt = path.extname(file?.originalname || '').toLowerCase()
   if (originalExt) {
-    return originalExt.slice(0, 10);
+    return originalExt.slice(0, 10)
   }
 
-  const mimeType = String(file?.mimetype || '').toLowerCase();
-  if (mimeType.includes('mpeg') || mimeType.includes('mp3')) return '.mp3';
-  if (mimeType.includes('aac')) return '.aac';
-  if (mimeType.includes('wav')) return '.wav';
-  if (mimeType.includes('flac')) return '.flac';
-  if (mimeType.includes('ogg')) return '.ogg';
-  if (mimeType.includes('mp4')) return '.mp4';
-  if (mimeType.includes('m4a')) return '.m4a';
-  return '.bin';
-};
+  const mimeType = String(file?.mimetype || '').toLowerCase()
+  if (mimeType.includes('mpeg') || mimeType.includes('mp3')) return '.mp3'
+  if (mimeType.includes('aac')) return '.aac'
+  if (mimeType.includes('wav')) return '.wav'
+  if (mimeType.includes('flac')) return '.flac'
+  if (mimeType.includes('ogg')) return '.ogg'
+  if (mimeType.includes('mp4')) return '.mp4'
+  if (mimeType.includes('m4a')) return '.m4a'
+  return '.bin'
+}
 
 const getAbsoluteUploadPath = (relativePath = '') => {
   if (!relativePath) {
-    return '';
+    return ''
   }
 
-  return path.resolve(UPLOAD_ROOT, relativePath);
-};
+  return path.resolve(UPLOAD_ROOT, relativePath)
+}
 
 const getTrackSourcePath = (track = {}) =>
-  getAbsoluteUploadPath(track.sourceRelativePath || track.relativePath || '');
+  getAbsoluteUploadPath(track.sourceRelativePath || track.relativePath || '')
 
-const getTrackPlaybackPath = (track = {}) =>
-  getAbsoluteUploadPath(track.playbackRelativePath || '');
-
-const buildCloudSourceRelativePath = (userId, trackId, extension) =>
-  path
-    .join(sanitizePathSegment(userId), 'source', `${trackId}${extension}`)
-    .split(path.sep)
-    .join('/');
+const getTrackPlaybackPath = (track = {}) => getAbsoluteUploadPath(track.playbackRelativePath || '')
 
 const buildCloudPlaybackRelativePath = (userId, trackId) =>
   path
-    .join(
-      sanitizePathSegment(userId),
-      'playback',
-      `${trackId}${APPLE_PLAYBACK_EXTENSION}`
-    )
+    .join(sanitizePathSegment(userId), 'playback', `${trackId}${APPLE_PLAYBACK_EXTENSION}`)
     .split(path.sep)
-    .join('/');
+    .join('/')
 
 const removeFileIfExists = (relativePath = '') => {
-  const filePath = getAbsoluteUploadPath(relativePath);
+  const filePath = getAbsoluteUploadPath(relativePath)
   if (filePath && fs.existsSync(filePath)) {
-    fs.unlinkSync(filePath);
+    fs.unlinkSync(filePath)
   }
-};
+}
 
 const persistCloudTrackStore = () => {
   fs.writeFileSync(
     STATE_FILE,
     JSON.stringify(Array.from(cloudTrackStore.values()), null, 2),
     'utf8'
-  );
-};
+  )
+}
 
 const hydrateCloudTrack = (track = {}) => {
   if (!track || typeof track !== 'object') {
-    return track;
+    return track
   }
 
-  const nextTrack = { ...track };
-  const sourceRelativePath =
-    nextTrack.sourceRelativePath || nextTrack.relativePath || '';
+  const nextTrack = { ...track }
+  const sourceRelativePath = nextTrack.sourceRelativePath || nextTrack.relativePath || ''
   const playbackRelativePath =
-    nextTrack.playbackRelativePath || nextTrack.normalizedRelativePath || '';
+    nextTrack.playbackRelativePath || nextTrack.normalizedRelativePath || ''
 
-  nextTrack.sourceRelativePath = sourceRelativePath;
-  nextTrack.playbackRelativePath = playbackRelativePath;
+  nextTrack.sourceRelativePath = sourceRelativePath
+  nextTrack.playbackRelativePath = playbackRelativePath
 
   if (!nextTrack.sourceMimeType) {
-    nextTrack.sourceMimeType = normalizeAudioMimeType(
-      sourceRelativePath,
-      nextTrack.mimeType || ''
-    );
+    nextTrack.sourceMimeType = normalizeAudioMimeType(sourceRelativePath, nextTrack.mimeType || '')
   }
 
   if (!nextTrack.playbackMimeType && playbackRelativePath) {
-    nextTrack.playbackMimeType = APPLE_PLAYBACK_MIME;
+    nextTrack.playbackMimeType = APPLE_PLAYBACK_MIME
   }
 
-  const playbackPath = getTrackPlaybackPath(nextTrack);
-  const sourcePath = getTrackSourcePath(nextTrack);
+  const playbackPath = getTrackPlaybackPath(nextTrack)
+  const sourcePath = getTrackSourcePath(nextTrack)
 
   if (!nextTrack.normalizeStatus) {
     nextTrack.normalizeStatus =
@@ -153,111 +134,111 @@ const hydrateCloudTrack = (track = {}) => {
         ? 'completed'
         : sourcePath && fs.existsSync(sourcePath)
           ? 'pending'
-          : 'idle';
+          : 'idle'
   }
 
   if (playbackPath && fs.existsSync(playbackPath)) {
-    nextTrack.relativePath = playbackRelativePath;
-    nextTrack.mimeType = APPLE_PLAYBACK_MIME;
+    nextTrack.relativePath = playbackRelativePath
+    nextTrack.mimeType = APPLE_PLAYBACK_MIME
   } else if (sourcePath && fs.existsSync(sourcePath)) {
-    nextTrack.relativePath = sourceRelativePath;
+    nextTrack.relativePath = sourceRelativePath
     nextTrack.mimeType = normalizeAudioMimeType(
       sourcePath,
       nextTrack.sourceMimeType || nextTrack.mimeType || ''
-    );
+    )
   }
 
-  return nextTrack;
-};
+  return nextTrack
+}
 
 const loadCloudTrackStore = () => {
   if (!fs.existsSync(STATE_FILE)) {
-    return;
+    return
   }
 
   try {
-    const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'))
     if (!Array.isArray(parsed)) {
-      return;
+      return
     }
 
     parsed.forEach((track) => {
       if (!track?.id) {
-        return;
+        return
       }
 
-      const hydratedTrack = hydrateCloudTrack(track);
-      const sourcePath = getTrackSourcePath(hydratedTrack);
-      const playbackPath = getTrackPlaybackPath(hydratedTrack);
+      const hydratedTrack = hydrateCloudTrack(track)
+      const sourcePath = getTrackSourcePath(hydratedTrack)
+      const playbackPath = getTrackPlaybackPath(hydratedTrack)
 
       if (
         (sourcePath && fs.existsSync(sourcePath)) ||
         (playbackPath && fs.existsSync(playbackPath))
       ) {
-        cloudTrackStore.set(hydratedTrack.id, hydratedTrack);
+        cloudTrackStore.set(hydratedTrack.id, hydratedTrack)
       }
-    });
+    })
   } catch (error) {
-    logger.error('加载云端音乐数据失败:', error.message);
+    logger.error('加载云端音乐数据失败:', error.message)
   }
-};
+}
 
-const buildStreamUrl = (req, trackId) =>
-  `${getRequestBaseUrl(req)}/api/cloud-music/stream/${encodeURIComponent(trackId)}`;
+// 相对路径，避免开发代理/反向代理把 Host 改写成 localhost 后其它设备无法访问
+const buildStreamUrl = (trackId) => `/api/cloud-music/stream/${encodeURIComponent(trackId)}`
 
 const normalizeCloudTrack = (track, req) => ({
   ...track,
   isCloud: true,
   cover: track.cover || '',
   artist: track.artist || '云端音乐',
-  audioUrl: buildStreamUrl(req, track.id),
-  streamUrl: buildStreamUrl(req, track.id),
-});
+  audioUrl: buildStreamUrl(track.id),
+  streamUrl: buildStreamUrl(track.id),
+})
 
 const isTrackVisibleToUser = (track, userId) =>
-  Boolean(track && userId && track.ownerUserId === userId);
+  Boolean(track && userId && track.ownerUserId === userId)
 
 const getAuthorizedUserId = (req, res) => {
-  const userId = resolveAuthorizedUserId(req, res);
+  const userId = resolveAuthorizedUserId(req, res)
 
   if (userId === null) {
-    return null;
+    return null
   }
 
   if (!userId) {
-    res.status(401).json({ error: '请先登录账号后再使用云端音乐' });
-    return null;
+    res.status(401).json({ error: '请先登录账号后再使用云端音乐' })
+    return null
   }
 
-  return userId;
-};
+  return userId
+}
 
 const requireCloudMusicUser = (req, res, next) => {
-  const userId = getAuthorizedUserId(req, res);
+  const userId = getAuthorizedUserId(req, res)
   if (!userId) {
-    return;
+    return
   }
 
-  req.cloudMusicUserId = userId;
-  next();
-};
+  req.cloudMusicUserId = userId
+  next()
+}
 
 const ensureUserSourceDirectory = (userId) => {
-  const directory = path.join(UPLOAD_ROOT, sanitizePathSegment(userId), 'source');
-  fs.mkdirSync(directory, { recursive: true });
-  return directory;
-};
+  const directory = path.join(UPLOAD_ROOT, sanitizePathSegment(userId), 'source')
+  fs.mkdirSync(directory, { recursive: true })
+  return directory
+}
 
 const storage = multer.diskStorage({
   destination(req, file, cb) {
-    cb(null, ensureUserSourceDirectory(req.cloudMusicUserId));
+    cb(null, ensureUserSourceDirectory(req.cloudMusicUserId))
   },
   filename(req, file, cb) {
-    const trackId = createId();
-    req.cloudMusicTrackId = trackId;
-    cb(null, `${trackId}${getFileExtension(file)}`);
+    const trackId = createId()
+    req.cloudMusicTrackId = trackId
+    cb(null, `${trackId}${getFileExtension(file)}`)
   },
-});
+})
 
 const upload = multer({
   storage,
@@ -265,83 +246,75 @@ const upload = multer({
     fileSize: 512 * 1024 * 1024,
   },
   fileFilter(req, file, cb) {
-    const mimeType = String(file.mimetype || '').toLowerCase();
-    const originalName = String(file.originalname || '').toLowerCase();
+    const mimeType = String(file.mimetype || '').toLowerCase()
+    const originalName = String(file.originalname || '').toLowerCase()
     const isSupportedMime =
-      mimeType.startsWith('audio/') ||
-      mimeType === 'video/mp4' ||
-      mimeType === 'audio/mp4';
-    const isSupportedExt = /\.(mp3|flac|wav|ogg|m4a|aac|wma|mp4)$/i.test(originalName);
+      mimeType.startsWith('audio/') || mimeType === 'video/mp4' || mimeType === 'audio/mp4'
+    const isSupportedExt = /\.(mp3|flac|wav|ogg|m4a|aac|wma|mp4)$/i.test(originalName)
 
     if (isSupportedMime || isSupportedExt) {
-      cb(null, true);
-      return;
+      cb(null, true)
+      return
     }
 
-    cb(new Error('仅支持常见音频文件或 MP4 文件'));
+    cb(new Error('仅支持常见音频文件或 MP4 文件'))
   },
-});
+})
 
-loadCloudTrackStore();
+loadCloudTrackStore()
 
 const isNormalizationRetryCoolingDown = (track = {}) => {
   if (track.normalizeStatus !== 'failed') {
-    return false;
+    return false
   }
 
   const retryAnchor =
-    track.lastNormalizeAttemptAt ||
-    track.normalizeFailedAt ||
-    track.normalizedAt ||
-    '';
-  const retryTime = new Date(retryAnchor).getTime();
+    track.lastNormalizeAttemptAt || track.normalizeFailedAt || track.normalizedAt || ''
+  const retryTime = new Date(retryAnchor).getTime()
   if (!Number.isFinite(retryTime) || retryTime <= 0) {
-    return false;
+    return false
   }
 
-  return Date.now() - retryTime < NORMALIZATION_RETRY_COOLDOWN_MS;
-};
+  return Date.now() - retryTime < NORMALIZATION_RETRY_COOLDOWN_MS
+}
 
 const shouldWarmCloudPlayback = (track = {}) => {
-  const sourcePath = getTrackSourcePath(track);
+  const sourcePath = getTrackSourcePath(track)
   if (!track?.id || !sourcePath || !fs.existsSync(sourcePath)) {
-    return false;
+    return false
   }
 
-  const playbackPath = getTrackPlaybackPath(track);
+  const playbackPath = getTrackPlaybackPath(track)
   if (playbackPath && fs.existsSync(playbackPath)) {
-    return false;
+    return false
   }
 
   if (isNormalizationRetryCoolingDown(track)) {
-    return false;
+    return false
   }
 
-  return track.normalizeStatus !== 'processing';
-};
+  return track.normalizeStatus !== 'processing'
+}
 
 const ensureCloudTrackPlaybackReady = async (
   track,
   { force = false, retryFailed = false } = {}
 ) => {
   if (!track) {
-    return null;
+    return null
   }
 
-  const sourcePath = getTrackSourcePath(track);
+  const sourcePath = getTrackSourcePath(track)
   const playbackPath =
     getTrackPlaybackPath(track) ||
-    getAbsoluteUploadPath(
-      buildCloudPlaybackRelativePath(track.ownerUserId, track.id)
-    );
+    getAbsoluteUploadPath(buildCloudPlaybackRelativePath(track.ownerUserId, track.id))
 
   if (!sourcePath || !fs.existsSync(sourcePath)) {
-    return null;
+    return null
   }
 
   const playbackRelativePath =
-    track.playbackRelativePath ||
-    buildCloudPlaybackRelativePath(track.ownerUserId, track.id);
+    track.playbackRelativePath || buildCloudPlaybackRelativePath(track.ownerUserId, track.id)
 
   if (!force && playbackPath && fs.existsSync(playbackPath)) {
     Object.assign(track, {
@@ -351,13 +324,13 @@ const ensureCloudTrackPlaybackReady = async (
       playbackMimeType: APPLE_PLAYBACK_MIME,
       mimeType: APPLE_PLAYBACK_MIME,
       normalizeStatus: 'completed',
-    });
-    persistCloudTrackStore();
+    })
+    persistCloudTrackStore()
     return {
       filePath: playbackPath,
       mimeType: APPLE_PLAYBACK_MIME,
       normalized: true,
-    };
+    }
   }
 
   if (
@@ -367,20 +340,17 @@ const ensureCloudTrackPlaybackReady = async (
   ) {
     return {
       filePath: sourcePath,
-      mimeType: normalizeAudioMimeType(
-        sourcePath,
-        track.sourceMimeType || track.mimeType || ''
-      ),
+      mimeType: normalizeAudioMimeType(sourcePath, track.sourceMimeType || track.mimeType || ''),
       normalized: false,
-    };
+    }
   }
 
   Object.assign(track, {
     normalizeStatus: 'processing',
     normalizeError: '',
     lastNormalizeAttemptAt: new Date().toISOString(),
-  });
-  persistCloudTrackStore();
+  })
+  persistCloudTrackStore()
 
   try {
     const normalizedResult = await ensureNormalizedPlaybackFile({
@@ -388,7 +358,7 @@ const ensureCloudTrackPlaybackReady = async (
       targetPath: playbackPath,
       sourceContentType: track.sourceMimeType || track.mimeType || '',
       contextLabel: `cloud:${track.id}`,
-    });
+    })
 
     Object.assign(track, {
       playbackRelativePath,
@@ -401,40 +371,34 @@ const ensureCloudTrackPlaybackReady = async (
       normalizedAt: new Date().toISOString(),
       normalizeError: '',
       normalizeFailedAt: '',
-    });
-    persistCloudTrackStore();
+    })
+    persistCloudTrackStore()
 
     return {
       filePath: playbackPath,
       mimeType: normalizedResult.mimeType,
       normalized: true,
-    };
+    }
   } catch (error) {
-    logger.error(`云端音频标准化失败 (${track.id}): ${error.message}`);
+    logger.error(`云端音频标准化失败 (${track.id}): ${error.message}`)
     Object.assign(track, {
       playbackRelativePath: '',
       normalizedRelativePath: '',
       relativePath: track.sourceRelativePath,
-      mimeType: normalizeAudioMimeType(
-        sourcePath,
-        track.sourceMimeType || track.mimeType || ''
-      ),
+      mimeType: normalizeAudioMimeType(sourcePath, track.sourceMimeType || track.mimeType || ''),
       normalizeStatus: 'failed',
       normalizeError: error.message,
       normalizeFailedAt: new Date().toISOString(),
-    });
-    persistCloudTrackStore();
+    })
+    persistCloudTrackStore()
 
     return {
       filePath: sourcePath,
-      mimeType: normalizeAudioMimeType(
-        sourcePath,
-        track.sourceMimeType || track.mimeType || ''
-      ),
+      mimeType: normalizeAudioMimeType(sourcePath, track.sourceMimeType || track.mimeType || ''),
       normalized: false,
-    };
+    }
   }
-};
+}
 
 const enqueueCloudPlaybackWarmup = (
   track,
@@ -446,11 +410,11 @@ const enqueueCloudPlaybackWarmup = (
   } = {}
 ) => {
   if (!track?.id) {
-    return Promise.resolve(null);
+    return Promise.resolve(null)
   }
 
   if (!force && !shouldWarmCloudPlayback(track)) {
-    return Promise.resolve(null);
+    return Promise.resolve(null)
   }
 
   return enqueueNormalizationJob(
@@ -462,76 +426,66 @@ const enqueueCloudPlaybackWarmup = (
       }),
     { log, priority }
   ).catch((error) => {
-    logger.error(`云端标准化后台任务失败 (${track.id}): ${error.message}`);
-    return null;
-  });
-};
+    logger.error(`云端标准化后台任务失败 (${track.id}): ${error.message}`)
+    return null
+  })
+}
 
 Array.from(cloudTrackStore.values()).forEach((track) => {
   void enqueueCloudPlaybackWarmup(track, {
     retryFailed: true,
     priority: NORMALIZATION_JOB_PRIORITY.BACKGROUND,
-  });
-});
+  })
+})
 
 router.get('/list', requireCloudMusicUser, (req, res) => {
-  const seenContentKeys = new Set();
-  const visibleTracks = Array.from(cloudTrackStore.values())
-    .filter((track) => isTrackVisibleToUser(track, req.cloudMusicUserId))
+  const seenContentKeys = new Set()
+  const visibleTracks = Array.from(cloudTrackStore.values()).filter((track) =>
+    isTrackVisibleToUser(track, req.cloudMusicUserId)
+  )
   visibleTracks.forEach((track) => {
     void enqueueCloudPlaybackWarmup(track, {
       retryFailed: true,
       priority: NORMALIZATION_JOB_PRIORITY.BACKGROUND,
-    });
-  });
+    })
+  })
 
   const tracks = visibleTracks
-    .sort(
-      (a, b) =>
-        new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-    )
+    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
     .filter((track) => {
-      const contentKey = getCloudTrackContentKey(track);
+      const contentKey = getCloudTrackContentKey(track)
       if (seenContentKeys.has(contentKey)) {
-        return false;
+        return false
       }
 
-      seenContentKeys.add(contentKey);
-      return true;
+      seenContentKeys.add(contentKey)
+      return true
     })
-    .map((track) => normalizeCloudTrack(track, req));
+    .map((track) => normalizeCloudTrack(track, req))
 
   res.json({
     success: true,
     data: tracks,
-  });
-});
+  })
+})
 
 router.post('/upload', requireCloudMusicUser, (req, res) => {
   upload.single('file')(req, res, async (error) => {
     if (error) {
       const message =
-        error.code === 'LIMIT_FILE_SIZE'
-          ? '单个文件不能超过 512MB'
-          : error.message || '上传失败';
-      res.status(400).json({ error: message });
-      return;
+        error.code === 'LIMIT_FILE_SIZE' ? '单个文件不能超过 512MB' : error.message || '上传失败'
+      res.status(400).json({ error: message })
+      return
     }
 
     if (!req.file) {
-      res.status(400).json({ error: '缺少上传文件' });
-      return;
+      res.status(400).json({ error: '缺少上传文件' })
+      return
     }
 
-    const trackId = req.cloudMusicTrackId || createId();
-    const fallbackTitle = path.basename(
-      req.file.originalname,
-      path.extname(req.file.originalname)
-    );
-    const sourceRelativePath = path
-      .relative(UPLOAD_ROOT, req.file.path)
-      .split(path.sep)
-      .join('/');
+    const trackId = req.cloudMusicTrackId || createId()
+    const fallbackTitle = path.basename(req.file.originalname, path.extname(req.file.originalname))
+    const sourceRelativePath = path.relative(UPLOAD_ROOT, req.file.path).split(path.sep).join('/')
 
     const track = {
       id: trackId,
@@ -546,47 +500,41 @@ router.post('/upload', requireCloudMusicUser, (req, res) => {
         req.file.originalname,
         req.file.mimetype || 'audio/mpeg'
       ),
-      mimeType: normalizeAudioMimeType(
-        req.file.originalname,
-        req.file.mimetype || 'audio/mpeg'
-      ),
+      mimeType: normalizeAudioMimeType(req.file.originalname, req.file.mimetype || 'audio/mpeg'),
       fileSize: req.file.size,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       sourceRelativePath,
       relativePath: sourceRelativePath,
       normalizeStatus: 'processing',
-    };
+    }
 
     const duplicateTrack = Array.from(cloudTrackStore.values()).find(
       (item) =>
         item.ownerUserId === req.cloudMusicUserId &&
         getCloudTrackContentKey(item) === getCloudTrackContentKey(track)
-    );
+    )
 
     if (duplicateTrack) {
-      removeFileIfExists(sourceRelativePath);
+      removeFileIfExists(sourceRelativePath)
 
       res.json({
         success: true,
         skipped: true,
         message: '云端音乐已存在相同内容，已跳过重复上传',
         data: normalizeCloudTrack(duplicateTrack, req),
-      });
-      return;
+      })
+      return
     }
 
     try {
-      const playbackRelativePath = buildCloudPlaybackRelativePath(
-        req.cloudMusicUserId,
-        track.id
-      );
+      const playbackRelativePath = buildCloudPlaybackRelativePath(req.cloudMusicUserId, track.id)
       const normalizedResult = await ensureNormalizedPlaybackFile({
         sourcePath: req.file.path,
         targetPath: getAbsoluteUploadPath(playbackRelativePath),
         sourceContentType: track.sourceMimeType,
         contextLabel: `cloud:${track.id}`,
-      });
+      })
 
       Object.assign(track, {
         playbackRelativePath,
@@ -598,9 +546,9 @@ router.post('/upload', requireCloudMusicUser, (req, res) => {
         normalizeMethod: normalizedResult.method,
         normalizedAt: new Date().toISOString(),
         normalizeError: '',
-      });
+      })
     } catch (normalizeError) {
-      logger.error(`云端上传后标准化失败 (${track.id}): ${normalizeError.message}`);
+      logger.error(`云端上传后标准化失败 (${track.id}): ${normalizeError.message}`)
       Object.assign(track, {
         playbackRelativePath: '',
         normalizedRelativePath: '',
@@ -608,109 +556,105 @@ router.post('/upload', requireCloudMusicUser, (req, res) => {
         mimeType: track.sourceMimeType,
         normalizeStatus: 'failed',
         normalizeError: normalizeError.message,
-      });
+      })
     }
 
-    cloudTrackStore.set(track.id, track);
-    persistCloudTrackStore();
+    cloudTrackStore.set(track.id, track)
+    persistCloudTrackStore()
 
     res.json({
       success: true,
       data: normalizeCloudTrack(track, req),
-    });
-  });
-});
+    })
+  })
+})
 
 router.delete('/:id', requireCloudMusicUser, (req, res) => {
-  const track = cloudTrackStore.get(req.params.id);
+  const track = cloudTrackStore.get(req.params.id)
 
   if (!track || !isTrackVisibleToUser(track, req.cloudMusicUserId)) {
-    res.status(404).json({ error: '云端音乐不存在' });
-    return;
+    res.status(404).json({ error: '云端音乐不存在' })
+    return
   }
 
-  [
-    track.sourceRelativePath,
-    track.playbackRelativePath,
-    track.relativePath,
-  ]
+  ;[track.sourceRelativePath, track.playbackRelativePath, track.relativePath]
     .filter(Boolean)
-    .forEach(removeFileIfExists);
+    .forEach(removeFileIfExists)
 
-  cloudTrackStore.delete(track.id);
-  persistCloudTrackStore();
+  cloudTrackStore.delete(track.id)
+  persistCloudTrackStore()
 
   res.json({
     success: true,
     message: '云端音乐已删除',
-  });
-});
+  })
+})
 
 router.get('/stream/:id', async (req, res) => {
-  const userId = getAuthorizedUserId(req, res);
+  const userId = getAuthorizedUserId(req, res)
   if (!userId) {
-    return;
+    return
   }
 
-  const track = cloudTrackStore.get(req.params.id);
+  const track = cloudTrackStore.get(req.params.id)
 
   if (!track || !isTrackVisibleToUser(track, userId)) {
-    res.status(404).json({ error: '云端音乐不存在' });
-    return;
+    res.status(404).json({ error: '云端音乐不存在' })
+    return
   }
 
   const playbackAsset =
     (await enqueueCloudPlaybackWarmup(track, {
       retryFailed: true,
       priority: NORMALIZATION_JOB_PRIORITY.STREAM,
-    })) || (await ensureCloudTrackPlaybackReady(track, { retryFailed: true }));
+    })) || (await ensureCloudTrackPlaybackReady(track, { retryFailed: true }))
   if (!playbackAsset?.filePath || !fs.existsSync(playbackAsset.filePath)) {
-    cloudTrackStore.delete(track.id);
-    persistCloudTrackStore();
-    res.status(404).json({ error: '文件不存在' });
-    return;
+    cloudTrackStore.delete(track.id)
+    persistCloudTrackStore()
+    res.status(404).json({ error: '文件不存在' })
+    return
   }
 
   streamAudioFile(req, res, playbackAsset.filePath, {
     contentType: playbackAsset.mimeType,
-  });
-});
+  })
+})
 
 router.post('/prepare/:id', requireCloudMusicUser, async (req, res) => {
-  const track = cloudTrackStore.get(req.params.id);
+  const track = cloudTrackStore.get(req.params.id)
 
   if (!track || !isTrackVisibleToUser(track, req.cloudMusicUserId)) {
-    return res.status(404).json({ error: '云端音乐不存在' });
+    return res.status(404).json({ error: '云端音乐不存在' })
   }
 
-  const sourcePath = getTrackSourcePath(track);
+  const sourcePath = getTrackSourcePath(track)
   if (!sourcePath || !fs.existsSync(sourcePath)) {
-    return res.status(404).json({ error: '源音频文件不存在' });
+    return res.status(404).json({ error: '源音频文件不存在' })
   }
 
   await enqueueCloudPlaybackWarmup(track, {
     retryFailed: true,
     log: false,
     priority: NORMALIZATION_JOB_PRIORITY.PREPARE,
-  });
+  })
 
   return res.json({
     success: true,
     message: '播放文件准备完成',
     data: normalizeCloudTrack(track, req),
-  });
-});
+  })
+})
 
 router.post('/repair/:id', requireCloudMusicUser, async (req, res) => {
-  const track = cloudTrackStore.get(req.params.id);
+  const track = cloudTrackStore.get(req.params.id)
 
   if (!track || !isTrackVisibleToUser(track, req.cloudMusicUserId)) {
-    return res.status(404).json({ error: '云端音乐不存在' });
+    return res.status(404).json({ error: '云端音乐不存在' })
   }
 
-  const sourcePath = getTrackSourcePath(track);
+  const sourcePath = getTrackSourcePath(track)
   if (!sourcePath || !fs.existsSync(sourcePath)) {
-    return res.status(404).json({ error: '源音频文件不存在' });
+    return res.status(404).json({ error: '源音频文件不存在' })
   }
 
   await enqueueCloudPlaybackWarmup(track, {
@@ -718,13 +662,13 @@ router.post('/repair/:id', requireCloudMusicUser, async (req, res) => {
     retryFailed: true,
     log: true,
     priority: NORMALIZATION_JOB_PRIORITY.REPAIR,
-  });
+  })
 
   return res.json({
     success: true,
     message: '已重新生成云端播放文件',
     data: normalizeCloudTrack(track, req),
-  });
-});
+  })
+})
 
-module.exports = router;
+module.exports = router

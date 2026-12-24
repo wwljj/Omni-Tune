@@ -17,8 +17,7 @@ const decodeHtmlEntities = (value = '') =>
   )
 
 const normalizeText = (value = '', fallback = '') =>
-  decodeHtmlEntities(stripHtmlTags(value)).replace(/\s+/g, ' ').trim() ||
-  fallback
+  decodeHtmlEntities(stripHtmlTags(value)).replace(/\s+/g, ' ').trim() || fallback
 
 const cleanTrackTitle = (value = '', fallback = '未知标题') => {
   const normalized = normalizeText(value, fallback)

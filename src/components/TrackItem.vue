@@ -1,28 +1,37 @@
 <template>
-  <div class="track-item"
-       :class="{ 'active': isActive }"
-       @click="handlePlay">
+  <div class="track-item" :class="{ active: isActive }" @click="handlePlay">
     <div class="track-info">
-      <HighlightedText class="track-title"
-                       :title="track.title || '未知标题'"
-                       :text="track.title || '未知标题'"
-                       :keyword="searchKeyword" />
+      <span
+        v-if="isCached"
+        class="cache-badge"
+        title="已缓存，可离线播放"
+        aria-label="已缓存，可离线播放"
+      >
+        <Icon icon="mdi:cloud-check-outline" width="14" height="14" />
+      </span>
+      <HighlightedText
+        class="track-title"
+        :title="track.title || '未知标题'"
+        :text="track.title || '未知标题'"
+        :keyword="searchKeyword"
+      />
     </div>
     <div class="track-artist-info">
-      <div class="track-artist"
-           :title="track.artist || '未知作者'">{{ track.artist || '未知作者' }}</div>
+      <div class="track-artist" :title="track.artist || '未知作者'">
+        {{ track.artist || '未知作者' }}
+      </div>
     </div>
     <div class="track-actions">
-      <button class="action-btn favorite-btn"
-              :class="{ 'active': isFavorite }"
-              @click.stop="handleToggleFavorite"
-              :title="isFavorite ? '取消收藏' : '收藏'">
-        <Icon :icon="isFavorite ? 'mdi:heart' : 'mdi:heart-outline'"
-              width="18"
-              height="18" />
+      <button
+        class="action-btn favorite-btn"
+        :class="{ active: isFavorite }"
+        @click.stop="handleToggleFavorite"
+        :title="isFavorite ? '取消收藏' : '收藏'"
+        :aria-label="isFavorite ? '取消收藏' : '收藏'"
+      >
+        <Icon :icon="isFavorite ? 'mdi:heart' : 'mdi:heart-outline'" width="18" height="18" />
       </button>
-      <TrackActionMenu :items="menuItems"
-                       @select="handleMenuSelect" />
+      <TrackActionMenu :items="menuItems" @select="handleMenuSelect" />
     </div>
   </div>
 </template>
@@ -30,26 +39,21 @@
 <script setup>
 import { computed, inject } from 'vue'
 import { useAudioStore } from '../stores/audio'
-import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue/offline'
 import HighlightedText from './HighlightedText.vue'
 import TrackActionMenu from './TrackActionMenu.vue'
 import { useSearchHighlight } from '../composables/useSearchHighlight'
 import { useTrackActions } from '../composables/useTrackActions'
+import { useAudioCacheBadge } from '../composables/useAudioCacheBadge'
 
 const { searchKeyword } = useSearchHighlight()
 
 const audioStore = useAudioStore()
 const openAddToPlaylistMenu = inject('openAddToPlaylistMenu')
-const {
-  addToQueue,
-  addToQueueNext,
-  addToPlaylist,
-  copyLink,
-  downloadTrack,
-  toggleFavorite,
-} = useTrackActions({
-  openAddToPlaylistMenu,
-})
+const { addToQueue, addToQueueNext, addToPlaylist, copyLink, downloadTrack, toggleFavorite } =
+  useTrackActions({
+    openAddToPlaylistMenu,
+  })
 
 const props = defineProps({
   track: {
@@ -65,6 +69,8 @@ const props = defineProps({
 const emit = defineEmits(['play'])
 
 const isFavorite = computed(() => audioStore.isFavorite(props.track.id))
+const { isTrackCached } = useAudioCacheBadge()
+const isCached = computed(() => isTrackCached(props.track))
 const menuItems = [
   { key: 'next', label: '下一首播放', icon: 'mdi:playlist-play' },
   { key: 'queue', label: '添加到队列', icon: 'mdi:playlist-music' },
@@ -130,6 +136,16 @@ const handleMenuSelect = async (action) => {
 .track-info {
   flex: 2;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cache-badge {
+  display: inline-flex;
+  align-items: center;
+  color: #16a34a;
+  flex-shrink: 0;
 }
 
 .track-artist-info {
@@ -148,7 +164,7 @@ const handleMenuSelect = async (action) => {
 }
 
 .track-item.active .track-title {
-  color: white;
+  color: var(--primary);
 }
 
 .track-artist {
@@ -161,7 +177,7 @@ const handleMenuSelect = async (action) => {
 }
 
 .track-item.active .track-artist {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--text-primary);
 }
 
 .track-actions {
@@ -189,7 +205,7 @@ const handleMenuSelect = async (action) => {
 }
 
 .action-btn:hover {
-  color: white;
+  color: var(--primary);
 }
 
 .favorite-btn.active {

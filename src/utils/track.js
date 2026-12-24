@@ -24,9 +24,7 @@ export const decodeHtmlEntities = (value = '') => {
 }
 
 export const normalizeDisplayText = (value = '') => {
-  return decodeHtmlEntities(stripHtmlTags(value))
-    .replace(/\s+/g, ' ')
-    .trim()
+  return decodeHtmlEntities(stripHtmlTags(value)).replace(/\s+/g, ' ').trim()
 }
 
 export const normalizeTitle = (value, fallback = '未知标题') => {
@@ -117,10 +115,7 @@ export const normalizeTrack = (track = {}, options = {}) => {
     id: rawId !== '' ? String(rawId) : `track-${Date.now()}`,
     bvid: getTrackBvid(track),
     title,
-    artist: normalizeArtist(
-      track.artist ?? track.author ?? track.uploader,
-      fallbackArtist
-    ),
+    artist: normalizeArtist(track.artist ?? track.author ?? track.uploader, fallbackArtist),
     cover: normalizeDisplayText(track.cover ?? track.pic ?? ''),
   }
 }

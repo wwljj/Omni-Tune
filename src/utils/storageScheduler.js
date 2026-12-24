@@ -84,7 +84,7 @@ export const readScheduledStorageRaw = (key) => {
   }
 
   const pendingEntry = pendingStorageWrites.get(key)
-  return pendingEntry?.remove ? null : pendingEntry?.value ?? ''
+  return pendingEntry?.remove ? null : (pendingEntry?.value ?? '')
 }
 
 export const scheduleStorageWrite = (key, value) => {

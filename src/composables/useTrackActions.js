@@ -9,8 +9,7 @@ export function useTrackActions(options = {}) {
   const audioStore = useAudioStore()
   const { openAddToPlaylistMenu } = options
 
-  const toPlayableTrack = (track, normalizeOptions = {}) =>
-    normalizeTrack(track, normalizeOptions)
+  const toPlayableTrack = (track, normalizeOptions = {}) => normalizeTrack(track, normalizeOptions)
 
   const addToQueue = (track, normalizeOptions = {}) => {
     audioStore.addToQueue(toPlayableTrack(track, normalizeOptions))

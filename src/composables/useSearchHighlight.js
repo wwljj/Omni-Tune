@@ -5,8 +5,7 @@ export function useSearchHighlight() {
   const searchKeyword = inject('searchKeyword', ref(''))
 
   const hasSearchKeyword = computed(() => !!searchKeyword.value?.trim())
-  const getHighlightedSegments = (text) =>
-    splitTextByKeyword(text, searchKeyword.value)
+  const getHighlightedSegments = (text) => splitTextByKeyword(text, searchKeyword.value)
 
   return {
     searchKeyword,

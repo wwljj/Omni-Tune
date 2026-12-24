@@ -1,68 +1,79 @@
 <template>
-  <div class="app-container"
-       :class="{ 'player-hidden': isPlayerHidden }">
+  <div class="app-container" :class="{ 'player-hidden': isPlayerHidden }">
     <router-view />
-    <PlayerBar :show-mini-lyrics="showMiniLyrics"
-               @toggle-lyrics="handleOpenLyricsPage"
-               @toggle-song-detail="showSongDetailModal = true"
-               @toggle-mini="showMiniPlayer = !showMiniPlayer"
-               @toggle-mini-lyrics="handleToggleMiniLyricsBtn"
-               @visibility-change="isPlayerHidden = $event" />
+    <PlayerBar
+      :show-mini-lyrics="showMiniLyrics"
+      @toggle-lyrics="handleOpenLyricsPage"
+      @toggle-song-detail="showSongDetailModal = true"
+      @open-history-panel="openHistoryPanel"
+      @toggle-mini="showMiniPlayer = !showMiniPlayer"
+      @toggle-mini-lyrics="handleToggleMiniLyricsBtn"
+      @visibility-change="isPlayerHidden = $event"
+    />
 
-    <LyricsPage v-if="showLyricsPage"
-                :visible="showLyricsPage"
-                @close="showLyricsPage = false"
-                @toggle-mini-lyrics="handleToggleMiniLyrics" />
+    <LyricsPage
+      v-if="showLyricsPage"
+      :visible="showLyricsPage"
+      @close="showLyricsPage = false"
+      @toggle-mini-lyrics="handleToggleMiniLyrics"
+    />
 
-    <MiniPlayer v-if="showMiniPlayer"
-                :show-mini-player="showMiniPlayer"
-                @close="showMiniPlayer = false" />
+    <MiniPlayer
+      v-if="showMiniPlayer"
+      :show-mini-player="showMiniPlayer"
+      @close="showMiniPlayer = false"
+    />
 
-    <MiniLyrics v-if="showMiniLyrics && !isMobileClient"
-                :show="showMiniLyrics"
-                :lyrics="miniLyricsData.lyrics"
-                :font-size="miniLyricsData.fontSize"
-                @close="showMiniLyrics = false"
-                @open-lyrics-page="handleOpenLyricsPage" />
+    <MiniLyrics
+      v-if="showMiniLyrics && !isMobileClient"
+      :show="showMiniLyrics"
+      :lyrics="miniLyricsData.lyrics"
+      :font-size="miniLyricsData.fontSize"
+      @close="showMiniLyrics = false"
+      @open-lyrics-page="handleOpenLyricsPage"
+    />
     <Toast />
 
-    <SongDetailModal v-if="showSongDetailModal"
-                     :visible="showSongDetailModal"
-                     :track="audioStore.currentAudio"
-                     @close="showSongDetailModal = false" />
+    <SongDetailModal
+      v-if="showSongDetailModal"
+      :visible="showSongDetailModal"
+      :track="audioStore.currentAudio"
+      @close="showSongDetailModal = false"
+    />
+
+    <ShortcutsHelpModal />
+    <PlayQueuePanel />
+    <PlayHistoryPanel />
 
     <Teleport to="body">
-      <div v-if="showAddToPlaylistMenu"
-           class="add-to-playlist-overlay"
-           @click="closeAddToPlaylistMenu">
-        <div class="add-to-playlist-modal"
-             @click.stop>
+      <div
+        v-if="showAddToPlaylistMenu"
+        class="add-to-playlist-overlay"
+        @click="closeAddToPlaylistMenu"
+      >
+        <div class="add-to-playlist-modal" @click.stop>
           <div class="modal-header">
             <h3>选择歌单</h3>
-            <button class="close-btn"
-                    @click="closeAddToPlaylistMenu">
-              <Icon icon="mdi:close"
-                    width="20"
-                    height="20" />
+            <button class="close-btn" @click="closeAddToPlaylistMenu">
+              <Icon icon="mdi:close" width="20" height="20" />
             </button>
           </div>
           <div class="modal-body">
-            <div v-for="playlist in playlists"
-                 :key="playlist.id"
-                 class="playlist-item"
-                 @click="handleAddToPlaylist(playlist.id)">
+            <div
+              v-for="playlist in playlists"
+              :key="playlist.id"
+              class="playlist-item"
+              @click="handleAddToPlaylist(playlist.id)"
+            >
               <div class="playlist-icon">
-                <Icon icon="mdi:playlist-music"
-                      width="24"
-                      height="24" />
+                <Icon icon="mdi:playlist-music" width="24" height="24" />
               </div>
               <div class="playlist-info">
                 <div class="playlist-name">{{ playlist.name }}</div>
                 <div class="playlist-count">{{ playlist.tracks.length }} 首</div>
               </div>
             </div>
-            <div v-if="playlists.length === 0"
-                 class="empty-playlists">
+            <div v-if="playlists.length === 0" class="empty-playlists">
               <p>暂无歌单，请先创建歌单</p>
             </div>
           </div>
@@ -74,10 +85,13 @@
 
 <script setup>
 import { defineAsyncComponent, provide, ref, watch, computed } from 'vue'
-import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue/offline'
 import { useAudioStore } from './stores/audio'
 import userDataApi from './api/userData'
 import { isMobileDevice } from './config/api'
+import { usePlaybackShortcuts } from './composables/usePlaybackShortcuts'
+import { useCoverAccent } from './composables/useCoverAccent'
+import { useHistoryPanel } from './composables/useHistoryPanel'
 import { toastInfo, toastSuccess, toastWarning } from './utils/toast'
 import { hasSameTrack } from './utils/trackIdentity'
 import {
@@ -87,22 +101,15 @@ import {
   writeScopedStorageItem,
 } from './utils/syncData'
 
-const PlayerBar = defineAsyncComponent(() =>
-  import('./components/PlayerBar.vue')
-)
-const LyricsPage = defineAsyncComponent(() =>
-  import('./components/LyricsPage.vue')
-)
-const MiniPlayer = defineAsyncComponent(() =>
-  import('./components/MiniPlayer.vue')
-)
-const MiniLyrics = defineAsyncComponent(() =>
-  import('./components/MiniLyrics.vue')
-)
+const PlayerBar = defineAsyncComponent(() => import('./components/PlayerBar.vue'))
+const LyricsPage = defineAsyncComponent(() => import('./components/LyricsPage.vue'))
+const MiniPlayer = defineAsyncComponent(() => import('./components/MiniPlayer.vue'))
+const MiniLyrics = defineAsyncComponent(() => import('./components/MiniLyrics.vue'))
 const Toast = defineAsyncComponent(() => import('./components/Toast.vue'))
-const SongDetailModal = defineAsyncComponent(() =>
-  import('./components/SongDetailModal.vue')
-)
+const SongDetailModal = defineAsyncComponent(() => import('./components/SongDetailModal.vue'))
+const ShortcutsHelpModal = defineAsyncComponent(() => import('./components/ShortcutsHelpModal.vue'))
+const PlayQueuePanel = defineAsyncComponent(() => import('./components/PlayQueuePanel.vue'))
+const PlayHistoryPanel = defineAsyncComponent(() => import('./components/PlayHistoryPanel.vue'))
 
 const audioStore = useAudioStore()
 const isMobileClient = typeof window !== 'undefined' && isMobileDevice()
@@ -119,6 +126,7 @@ const miniLyricsData = ref({
 const showAddToPlaylistMenu = ref(false)
 const tracksToAddToPlaylist = ref([])
 const playlists = ref([])
+const { openHistoryPanel } = useHistoryPanel()
 const showSongDetailModal = ref(false)
 
 const loadPlaylists = () => {
@@ -167,9 +175,7 @@ const handleAddToPlaylist = (playlistId) => {
     })
 
     if (addedCount === 0) {
-      toastInfo(
-        tracksToAdd.length > 1 ? '选中的歌曲都已在歌单中' : '这首歌已在歌单中'
-      )
+      toastInfo(tracksToAdd.length > 1 ? '选中的歌曲都已在歌单中' : '这首歌已在歌单中')
       return
     }
 
@@ -232,6 +238,9 @@ const handleOpenLyricsPage = () => {
   showMiniLyrics.value = false
 }
 
+usePlaybackShortcuts(audioStore)
+useCoverAccent(audioStore)
+
 const currentAudio = computed(() => audioStore.currentAudio)
 
 watch(currentAudio, () => {
@@ -242,22 +251,6 @@ watch(currentAudio, () => {
 </script>
 
 <style>
-:root {
-  --primary: #0ea5e9;
-  --primary-light: #38bdf8;
-  --primary-dark: #0284c7;
-  --dark: rgba(30, 41, 59, 0.4);
-  --dark-light: #1e1e1e;
-  --dark-lighter: rgba(42, 58, 83, 0.719);
-  --border: #333333;
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --error: #ef4444;
-}
-
 * {
   margin: 0;
   padding: 0;
@@ -265,9 +258,9 @@ watch(currentAudio, () => {
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
-  background: #0a0e27;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background: var(--page-bg);
   color: var(--text-primary);
   overflow-x: hidden;
 }
@@ -298,7 +291,7 @@ body {
   inset: 0;
   padding: calc(20px + var(--safe-area-top)) calc(16px + var(--safe-area-right))
     calc(20px + var(--safe-area-bottom)) calc(16px + var(--safe-area-left));
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--overlay-backdrop);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
@@ -307,11 +300,11 @@ body {
 }
 
 .add-to-playlist-modal {
-  background: rgba(30, 41, 59, 0.95);
+  background: var(--panel-bg);
   backdrop-filter: blur(20px);
   border-radius: 20px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-default);
   overflow: hidden;
   width: 400px;
   max-width: 90vw;
@@ -367,7 +360,7 @@ body {
 .close-btn {
   background: rgba(255, 255, 255, 0.2);
   border: none;
-  color: white;
+  color: var(--text-on-accent);
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -402,11 +395,11 @@ body {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.2s ease;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
   margin-bottom: 8px;
   white-space: nowrap; /* 强制不换行 */
   overflow: hidden; /* 超出部分隐藏 */

@@ -15,21 +15,13 @@ const normalizeText = (value = '') =>
     .trim()
 
 const getTrackTokens = (track = {}) =>
-  [
-    track.bvid,
-    track.audioId,
-    stripDownloadedPrefix(track.id),
-    track.cloudTrackId,
-    track.id,
-  ]
+  [track.bvid, track.audioId, stripDownloadedPrefix(track.id), track.cloudTrackId, track.id]
     .map(toText)
     .filter(Boolean)
 
 export const getTrackContentKey = (track = {}) => {
   const title = normalizeText(track.title || track.name)
-  const artist = normalizeText(
-    track.artist || track.author || track.uploader || track.singer
-  )
+  const artist = normalizeText(track.artist || track.author || track.uploader || track.singer)
   const duration = Math.round(Number(track.duration || track.durationMs) || 0)
 
   return title ? `${title}::${artist}::${duration}` : ''

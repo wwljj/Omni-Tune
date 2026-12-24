@@ -7,11 +7,9 @@ const CACHE_READ_TIMEOUT_MS = 350
 
 let databasePromise = null
 
-const isBrowser = () =>
-  typeof window !== 'undefined' && typeof indexedDB !== 'undefined'
+const isBrowser = () => typeof window !== 'undefined' && typeof indexedDB !== 'undefined'
 
-const toSafeString = (value) =>
-  value == null || value === '' ? '' : String(value).trim()
+const toSafeString = (value) => (value == null || value === '' ? '' : String(value).trim())
 
 const collectUniqueStrings = (values = []) => {
   const result = []
@@ -114,11 +112,9 @@ export const getAudioCacheKeys = (track = {}, sourceUrl = '') => {
   }
 
   if (track.isDownloaded) {
-    collectUniqueStrings([track.downloadTaskId, track.audioId, track.id]).forEach(
-      (token) => {
-        keys.push(`download:${token}`)
-      }
-    )
+    collectUniqueStrings([track.downloadTaskId, track.audioId, track.id]).forEach((token) => {
+      keys.push(`download:${token}`)
+    })
   } else if (!track.isCloud) {
     collectUniqueStrings([track.bvid, track.audioId, track.id]).forEach((token) => {
       keys.push(`online:${token}`)
@@ -183,8 +179,7 @@ const openDatabase = () => {
     }
 
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () =>
-      reject(request.error || new Error('Audio cache database open failed'))
+    request.onerror = () => reject(request.error || new Error('Audio cache database open failed'))
   })
 
   return databasePromise
@@ -250,8 +245,7 @@ const getEntryByTrackMetadata = async (track = {}, sourceUrl = '') => {
   const stableTokens = getStableTrackTokens(track)
   for (const token of stableTokens) {
     const entry =
-      (await getEntryByIndex('stableId', token)) ||
-      (await getEntryByIndex('trackId', token))
+      (await getEntryByIndex('stableId', token)) || (await getEntryByIndex('trackId', token))
     if (entry) {
       return entry
     }
@@ -323,9 +317,7 @@ const isLikelyAudioResponse = (contentType = '') => {
 const shouldSkipBackgroundCacheForConnection = () => {
   const connection =
     typeof navigator !== 'undefined'
-      ? navigator.connection ||
-        navigator.mozConnection ||
-        navigator.webkitConnection
+      ? navigator.connection || navigator.mozConnection || navigator.webkitConnection
       : null
 
   if (!connection) {
@@ -341,10 +333,7 @@ const shouldSkipBackgroundCacheForConnection = () => {
 
 const enforceCacheLimit = async (incomingSize = 0) => {
   const entries = await getAllEntries()
-  let totalBytes = entries.reduce(
-    (total, entry) => total + (Number(entry?.size) || 0),
-    0
-  )
+  let totalBytes = entries.reduce((total, entry) => total + (Number(entry?.size) || 0), 0)
 
   if (totalBytes + incomingSize <= MAX_CACHE_BYTES) {
     return
@@ -413,8 +402,7 @@ export const revokeAudioCacheObjectUrl = (url) => {
 
   try {
     URL.revokeObjectURL(url)
-  } catch {
-  }
+  } catch {}
 }
 
 export const cacheAudioInBackground = async (
@@ -497,6 +485,22 @@ export const clearAudioCache = async () => {
   } catch {
     return false
   }
+}
+
+export const getCachedAudioCacheTokens = async () => {
+  const entries = await getAllEntries()
+  const tokens = new Set()
+  const fields = ['stableId', 'trackId', 'titleKey', 'key']
+
+  entries.forEach((entry) => {
+    if (!entry) return
+    fields.forEach((field) => {
+      const value = toSafeString(entry[field])
+      if (value) tokens.add(value)
+    })
+  })
+
+  return tokens
 }
 
 export const getAudioCacheStats = async () => {

@@ -29,16 +29,19 @@ npm start
 ## API接口
 
 ### 搜索接口
+
 ```
 GET /api/search?keyword=关键词&page=1&limit=20
 ```
 
 ### 获取音频URL
+
 ```
 GET /api/audio/url?bvid=BV号
 ```
 
 ### Cookie管理
+
 ```
 POST /api/cookie/set
 GET /api/cookie/get

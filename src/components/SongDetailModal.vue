@@ -1,52 +1,45 @@
 <template>
   <Teleport to="body">
-    <div v-if="visible"
-         class="modal-overlay"
-         @click="$emit('close')">
-      <div class="modal-container"
-           @click.stop>
+    <div v-if="visible" class="modal-overlay" @click="$emit('close')">
+      <div
+        class="modal-container"
+        role="dialog"
+        aria-modal="true"
+        aria-label="歌曲详情"
+        @click.stop
+      >
         <div class="modal-header">
           <h3>歌曲详情</h3>
-          <button class="close-btn"
-                  @click="$emit('close')">
-            <Icon icon="mdi:close"
-                  width="20"
-                  height="20" />
+          <button class="close-btn" aria-label="关闭" @click="$emit('close')">
+            <Icon icon="mdi:close" width="20" height="20" />
           </button>
         </div>
 
-        <div class="modal-body"
-             v-if="track">
+        <div class="modal-body" v-if="track">
           <div class="detail-header">
             <div class="detail-cover">
-              <img v-if="track.cover"
-                   :src="getProxyUrl(track.cover)"
-                   alt="封面"
-                   loading="lazy"
-                   referrerPolicy="no-referrer" />
-              <div v-else
-                   class="default-cover">
-                <Icon icon="mdi:music-note"
-                      width="48"
-                      height="48" />
+              <img
+                v-if="track.cover"
+                :src="getProxyUrl(track.cover)"
+                alt="封面"
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
+              <div v-else class="default-cover">
+                <Icon icon="mdi:music-note" width="48" height="48" />
               </div>
             </div>
             <div class="detail-title-section">
               <h2 class="detail-title">{{ track.title }}</h2>
               <p class="detail-artist">{{ track.artist }}</p>
               <div class="detail-actions">
-                <button class="action-btn primary"
-                        @click="handlePlay">
-                  <Icon :icon="isPlaying ? 'mdi:pause' : 'mdi:play'"
-                        width="18"
-                        height="18" />
+                <button class="action-btn primary" @click="handlePlay">
+                  <Icon :icon="isPlaying ? 'mdi:pause' : 'mdi:play'" width="18" height="18" />
                   {{ isPlaying ? '暂停' : '播放' }}
                 </button>
-                <button class="action-btn"
-                        @click="handleAddToPlaylist">
-                  <Icon icon="mdi:playlist-plus"
-                        width="18"
-                        height="18" />
+                <button class="action-btn" @click="handleAddToPlaylist">
+                  <Icon icon="mdi:playlist-plus" width="18" height="18" />
                   添加到歌单
                 </button>
               </div>
@@ -83,33 +76,27 @@
             </div>
           </div>
 
-          <div class="info-section"
-               v-if="track.url || track.streamUrl">
+          <div class="info-section" v-if="track.url || track.streamUrl">
             <div class="section-title">链接信息</div>
             <div class="info-grid">
               <div class="info-item full-width">
                 <span class="info-label">播放链接</span>
                 <div class="link-value">
-                  <span class="link-text">{{ (track.url || track.streamUrl)?.substring(0, 60) }}...</span>
-                  <button class="copy-link-btn"
-                          @click="copyTrackLink">
-                    <Icon icon="mdi:content-copy"
-                          width="16"
-                          height="16" />
+                  <span class="link-text"
+                    >{{ (track.url || track.streamUrl)?.substring(0, 60) }}...</span
+                  >
+                  <button class="copy-link-btn" @click="copyTrackLink">
+                    <Icon icon="mdi:content-copy" width="16" height="16" />
                     复制
                   </button>
                 </div>
               </div>
-              <div class="info-item full-width"
-                   v-if="track.cover">
+              <div class="info-item full-width" v-if="track.cover">
                 <span class="info-label">封面链接</span>
                 <div class="link-value">
                   <span class="link-text">{{ track.cover?.substring(0, 60) }}...</span>
-                  <button class="copy-link-btn"
-                          @click="copyCoverLink">
-                    <Icon icon="mdi:content-copy"
-                          width="16"
-                          height="16" />
+                  <button class="copy-link-btn" @click="copyCoverLink">
+                    <Icon icon="mdi:content-copy" width="16" height="16" />
                     复制
                   </button>
                 </div>
@@ -123,8 +110,8 @@
 </template>
 
 <script setup>
-import { computed, Teleport, inject } from 'vue'
-import { Icon } from '@iconify/vue'
+import { computed, inject } from 'vue'
+import { Icon } from '@iconify/vue/offline'
 import { useAudioStore } from '../stores/audio'
 import { formatDuration } from '../utils/time'
 import { getImageProxyUrl as getProxyUrl } from '../config/api'
@@ -153,9 +140,7 @@ const isCurrentTrack = computed(() => {
   const currentTrackId = getTrackId(audioStore.currentAudio)
   const detailTrackId = getTrackId(props.track)
 
-  return Boolean(
-    currentTrackId && detailTrackId && currentTrackId === detailTrackId
-  )
+  return Boolean(currentTrackId && detailTrackId && currentTrackId === detailTrackId)
 })
 
 const isPlaying = computed(() => isCurrentTrack.value && audioStore.isPlaying)
@@ -234,7 +219,7 @@ const copyCoverLink = async () => {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--overlay-backdrop);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
@@ -245,11 +230,11 @@ const copyCoverLink = async () => {
 }
 
 .modal-container {
-  background: rgba(30, 41, 59, 0.95);
+  background: var(--panel-bg);
   backdrop-filter: blur(20px);
   border-radius: 20px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border-default);
   width: 100%;
   max-width: 700px;
   max-height: 85vh;
@@ -262,7 +247,7 @@ const copyCoverLink = async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
@@ -277,8 +262,8 @@ const copyCoverLink = async () => {
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -289,7 +274,7 @@ const copyCoverLink = async () => {
 }
 
 .close-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-hover);
   color: var(--text-primary);
 }
 
@@ -311,7 +296,7 @@ const copyCoverLink = async () => {
   gap: 28px;
   margin-bottom: 32px;
   padding-bottom: 28px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .detail-cover {
@@ -320,7 +305,7 @@ const copyCoverLink = async () => {
   border-radius: 16px;
   overflow: hidden;
   flex-shrink: 0;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
 }
 
 .detail-cover img {
@@ -335,11 +320,7 @@ const copyCoverLink = async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(
-    135deg,
-    rgba(14, 165, 233, 0.3) 0%,
-    rgba(139, 92, 246, 0.3) 100%
-  );
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.3) 0%, rgba(139, 92, 246, 0.3) 100%);
   color: var(--primary);
 }
 
@@ -381,8 +362,8 @@ const copyCoverLink = async () => {
   gap: 6px;
   padding: 8px 16px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
   color: var(--text-primary);
   font-size: 13px;
   font-weight: 500;
@@ -391,13 +372,13 @@ const copyCoverLink = async () => {
 }
 
 .action-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-hover);
 }
 
 .action-btn.primary {
   background: linear-gradient(135deg, var(--primary) 0%, #0284c7 100%);
   border-color: transparent;
-  color: white;
+  color: var(--text-on-accent);
   box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
 }
 
@@ -434,8 +415,8 @@ const copyCoverLink = async () => {
 .info-item {
   padding: 12px 16px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
 }
 
 .info-label {
@@ -474,8 +455,8 @@ const copyCoverLink = async () => {
   gap: 4px;
   padding: 6px 10px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
   color: var(--text-secondary);
   font-size: 12px;
   cursor: pointer;

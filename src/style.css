@@ -1,20 +1,47 @@
 :root {
+  /* 品牌色 */
   --primary: #0ea5e9;
+  --primary-light: #38bdf8;
   --primary-dark: #0284c7;
   --secondary: #8b5cf6;
-  --dark: #121212;
+  /* 背景层 */
+  --page-bg: #0a0e27;
+  --dark: rgba(30, 41, 59, 0.4);
   --dark-light: #1e1e1e;
-  --dark-lighter: #2a2a2a;
+  --dark-lighter: rgba(42, 58, 83, 0.719);
   --bg-primary: #0f172a;
   --bg-secondary: #1e293b;
   --bg-tertiary: #334155;
-  --text-primary: #f9fafb;
-  --text-secondary: #e5e7eb;
-  --text-muted: #9ca3af;
-  --border: #374151;
-  --success: #10b981;
+  --bg-hover: var(--surface-2);
+  /* 文本 */
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border: #333333;
+  --success: #22c55e;
   --warning: #f59e0b;
   --error: #ef4444;
+  /* 表面层：控件 / 卡片 / 悬停（浅色主题会整体反转） */
+  --surface-1: rgba(255, 255, 255, 0.04);
+  --surface-2: rgba(255, 255, 255, 0.06);
+  --surface-3: rgba(255, 255, 255, 0.1);
+  --surface-hover: rgba(255, 255, 255, 0.15);
+  --surface-strong: rgba(255, 255, 255, 0.2);
+  /* 边框 */
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-default: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  /* 浮层 / 弹窗 */
+  --overlay-backdrop: rgba(0, 0, 0, 0.7);
+  --panel-bg-soft: rgba(30, 41, 59, 0.4);
+  --panel-bg-mid: rgba(30, 41, 59, 0.8);
+  --panel-bg: rgba(30, 41, 59, 0.95);
+  --panel-bg-strong: rgba(15, 23, 42, 0.96);
+  --text-on-accent: #ffffff;
+  /* 歌词页专用：浅色主题下加深未唱到的歌词文本 */
+  --lyric-color: var(--text-muted);
+  --lyric-translation-color: var(--text-muted);
+  --lyrics-overlay-bg: linear-gradient(135deg, rgba(0, 0, 0, 0.95) 0%, rgba(10, 15, 25, 0.9) 100%);
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-right: env(safe-area-inset-right, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
@@ -29,13 +56,19 @@
 
 @media (max-width: 768px) {
   :root {
-    --player-bar-reserved-height: 172px;
+    --player-bar-reserved-height: 148px;
   }
 }
 
 @media (max-width: 380px) {
   :root {
-    --player-bar-reserved-height: 154px;
+    --player-bar-reserved-height: 134px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  :root {
+    --player-bar-reserved-height: 96px;
   }
 }
 
@@ -72,7 +105,7 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--overlay-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -80,24 +113,24 @@ body {
 }
 
 .confirm-modal {
-  background: #1e293b;
+  background: var(--bg-secondary);
   border-radius: 12px;
   padding: 24px;
   min-width: 320px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
 }
 
 .confirm-modal-title {
   font-size: 18px;
   font-weight: 600;
-  color: #f9fafb;
+  color: var(--text-primary);
   margin-bottom: 12px;
 }
 
 .confirm-modal-content {
   font-size: 14px;
-  color: #e5e7eb;
+  color: var(--text-secondary);
   margin-bottom: 24px;
   line-height: 1.5;
   text-align: center;
@@ -120,12 +153,12 @@ body {
 }
 
 .confirm-btn.cancel {
-  background: rgba(255, 255, 255, 0.1);
-  color: #e5e7eb;
+  background: var(--surface-3);
+  color: var(--text-secondary);
 }
 
 .confirm-btn.cancel:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--surface-hover);
 }
 
 .confirm-btn.confirm {
@@ -135,6 +168,23 @@ body {
 
 .confirm-btn.confirm:hover {
   background: #dc2626;
+}
+
+/* 尊重系统「减弱动态效果」：关闭装饰动画与过渡 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .mini-pulse,
+  .gradient-orbs {
+    display: none !important;
+  }
 }
 
 @media (max-width: 768px) {
@@ -147,10 +197,438 @@ body {
 /* iPhone Safari 会在输入控件字体小于 16px 时自动放大页面 */
 @supports (-webkit-touch-callout: none) {
   @media (hover: none) and (pointer: coarse) {
-    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='button']):not([type='submit']):not([type='reset']):not([type='file']),
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='button']):not(
+        [type='submit']
+      ):not([type='reset']):not([type='file']),
     textarea,
     select {
       font-size: 16px !important;
     }
+  }
+}
+
+/* 浅色主题：覆盖核心变量与常见深色硬编码表面 */
+html[data-theme='light'] {
+  --page-bg: #eef2f7;
+  --lyric-color: #475569;
+  --lyric-translation-color: #64748b;
+  --lyrics-overlay-bg: linear-gradient(
+    135deg,
+    rgba(236, 242, 250, 0.97) 0%,
+    rgba(226, 234, 245, 0.95) 100%
+  );
+  --dark: #e2e8f0;
+  --dark-light: #f1f5f9;
+  --dark-lighter: #cbd5e1;
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #e2e8f0;
+  --bg-hover: rgba(15, 23, 42, 0.06);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #5b6779;
+  --border: #cbd5e1;
+  --surface-1: rgba(15, 23, 42, 0.03);
+  --surface-2: rgba(15, 23, 42, 0.05);
+  --surface-3: rgba(15, 23, 42, 0.08);
+  --surface-hover: rgba(15, 23, 42, 0.12);
+  --surface-strong: rgba(15, 23, 42, 0.18);
+  --border-subtle: rgba(15, 23, 42, 0.06);
+  --border-default: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --overlay-backdrop: rgba(15, 23, 42, 0.35);
+  --panel-bg-soft: rgba(255, 255, 255, 0.7);
+  --panel-bg-mid: rgba(255, 255, 255, 0.86);
+  --panel-bg: rgba(255, 255, 255, 0.94);
+  --panel-bg-strong: rgba(255, 255, 255, 0.97);
+  color-scheme: light;
+}
+
+html[data-theme='light'],
+html[data-theme='light'] body {
+  background: #eef2f7 !important;
+  color: var(--text-primary);
+}
+
+html[data-theme='light'] .home-container,
+html[data-theme='light'] .settings-container {
+  background: linear-gradient(135deg, #e2e8f0 0%, #f8fafc 50%, #e2e8f0 100%);
+}
+
+html[data-theme='light'] .tabs,
+html[data-theme='light'] .search-input {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: var(--border-subtle);
+}
+
+html[data-theme='light'] .tabs {
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme='light'] .search-input {
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html[data-theme='light'] .search-input::placeholder {
+  color: #64748b;
+}
+
+html[data-theme='light'] .setting-card,
+html[data-theme='light'] .player-bar,
+html[data-theme='light'] .add-to-playlist-modal {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 32px rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme='light'] .settings-header {
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme='light'] .card-header {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.12), rgba(14, 165, 233, 0.04));
+  border-bottom-color: rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme='light'] .features-panel,
+html[data-theme='light'] .playmode-panel,
+html[data-theme='light'] .volume-panel {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: rgba(14, 165, 233, 0.25);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+}
+
+html[data-theme='light'] .control-btn,
+html[data-theme='light'] .feature-btn,
+html[data-theme='light'] .feature-buttons button {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme='light'] .confirm-modal {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme='light'] .confirm-modal-title {
+  color: #0f172a;
+}
+
+html[data-theme='light'] .confirm-modal-content {
+  color: #334155;
+}
+
+html[data-theme='light'] .history-label,
+html[data-theme='light'] .history-label .iconify {
+  color: #475569;
+}
+
+html[data-theme='light'] .task-status-text,
+html[data-theme='light'] .cloud-track-status {
+  color: #475569;
+}
+
+html[data-theme='light'] .confirm-btn.cancel {
+  background: var(--surface-3);
+  color: var(--text-secondary);
+}
+
+/* 浅色主题补充：曾被内联样式/深色默认值覆盖的表面与文字 */
+html[data-theme='light'] .playlist-detail {
+  background: var(--panel-bg);
+  color: var(--text-primary);
+}
+
+html[data-theme='light'] .playlist-detail .detail-header {
+  background: var(--panel-bg-strong);
+}
+
+html[data-theme='light'] .search-history {
+  background: var(--panel-bg);
+  border-color: var(--border-default);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme='light'] .toast-item {
+  background: var(--panel-bg-strong);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+html[data-theme='light'] .lyrics-page-container {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: var(--border-default);
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
+}
+
+html[data-theme='light'] .lyrics-page-header,
+html[data-theme='light'] .settings-panel {
+  background: rgba(255, 255, 255, 0.86);
+  border-bottom-color: var(--border-subtle);
+}
+
+html[data-theme='light'] .lyrics-content {
+  background: var(--surface-1);
+}
+
+html[data-theme='light'] .lyric-line.active {
+  background: rgba(14, 165, 233, 0.12);
+}
+
+html[data-theme='light'] .mini-player-button {
+  background: var(--panel-bg-mid);
+  box-shadow:
+    0 10px 28px rgba(15, 23, 42, 0.18),
+    0 0 18px rgba(14, 165, 233, 0.18);
+}
+
+html[data-theme='light'] .mini-btn {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+html[data-theme='light'] .track-item.active,
+html[data-theme='light'] .history-item.active,
+html[data-theme='light'] .queue-item.active,
+html[data-theme='light'] .favorite-item.active {
+  background: rgba(14, 165, 233, 0.1);
+}
+
+html[data-theme='light'] .search-highlight {
+  color: #b91c1c;
+  background: rgba(14, 165, 233, 0.14);
+}
+
+html[data-theme='light'] .status-badge.cancelled {
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}
+
+html[data-theme='light'] .playback-status.ready,
+html[data-theme='light'] .track-playback-status.ready {
+  color: #15803d;
+}
+
+html[data-theme='light'] .playback-status.working,
+html[data-theme='light'] .track-playback-status.working {
+  color: #0369a1;
+}
+
+html[data-theme='light'] .playback-status.pending,
+html[data-theme='light'] .track-playback-status.pending {
+  color: #b45309;
+}
+
+html[data-theme='light'] .playback-status.failed,
+html[data-theme='light'] .track-playback-status.failed {
+  color: #b91c1c;
+}
+
+html[data-theme='light'] .lyric-line {
+  color: var(--lyric-color);
+}
+
+html[data-theme='light'] .lyric-translation {
+  color: var(--lyric-translation-color);
+}
+
+html[data-theme='light'] .status-value.success {
+  color: #15803d;
+}
+
+html[data-theme='light'] .status-value.warning {
+  color: #b45309;
+}
+
+html[data-theme='light'] .status-value.error {
+  color: #b91c1c;
+}
+
+html[data-theme='light'] .nav-sheet-check {
+  color: var(--primary-dark, #0284c7);
+}
+
+/* 键盘可见焦点环（鼠标/触摸点击不显示） */
+:focus-visible {
+  outline: 2px solid var(--primary-light, var(--primary));
+  outline-offset: 2px;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role='button']:focus-visible,
+[role='tab']:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--primary-light, var(--primary));
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--primary-light, var(--primary));
+  outline-offset: 1px;
+}
+
+/* 键盘用户需要能看到当前 tab 与激活的按钮，同时不给鼠标用户增加视觉噪音 */
+html[data-theme='light'] :focus-visible {
+  outline-color: var(--primary-dark, #0284c7);
+}
+
+/* 性能降级（全平台，含桌面端）：常驻大面板、整屏遮罩、列表卡片不再做实时模糊，
+   改由不透明/半透明面板底色承接（组件自带的 --panel-bg* 已被 token 化）。
+   只保留浮层弹窗内容体、下拉菜单、搜索框与歌词小窗的轻量毛玻璃。 */
+.tabs,
+.search-input-wrapper,
+.setting-card,
+.player-bar,
+.mini-player,
+.mini-player-button,
+.playlist-item,
+.playlist-detail,
+.detail-header,
+.settings-header,
+.login-link,
+.track-action-dropdown,
+.features-panel,
+.playmode-panel,
+.speed-panel,
+.volume-panel,
+.settings-panel,
+.lyrics-page-header,
+.action-btn,
+.close-btn,
+.settings-close-btn,
+.mini-mode-btn,
+.cache-btn,
+.add-to-playlist-modal,
+.add-to-playlist-overlay,
+.cache-modal,
+.cache-modal-overlay,
+.confirm-modal,
+.confirm-modal-overlay,
+.modal-overlay,
+.title-edit-modal-overlay,
+.login-prompt-overlay,
+.lyrics-page-overlay,
+.lyrics-page-container,
+.queue-panel-overlay,
+.shortcuts-help-overlay,
+.nav-sheet-overlay {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (max-width: 768px) {
+  .add-to-playlist-overlay,
+  .cache-modal-overlay,
+  .confirm-modal-overlay,
+  .login-prompt-overlay,
+  .lyrics-page-overlay,
+  .modal-overlay {
+    background: var(--overlay-backdrop);
+  }
+}
+
+/* 统一面板控件：主操作按钮 / 次级 chip / 统计文字（歌单详情与各列表面板共用） */
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.toolbar-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.toolbar-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.toolbar-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.toolbar-btn.primary {
+  background: linear-gradient(135deg, var(--primary), #60a5fa);
+  border-color: transparent;
+  color: var(--text-on-accent);
+}
+
+.toolbar-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.toolbar-chip:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.toolbar-chip:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.toolbar-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.toolbar-chip.active {
+  border-color: var(--primary);
+  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+}
+
+.panel-summary {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+  .toolbar-btn {
+    min-height: 38px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .toolbar-chip {
+    min-height: 34px;
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .toolbar-btn {
+    min-height: 36px;
+    padding: 7px 12px;
+    font-size: 13px;
   }
 }

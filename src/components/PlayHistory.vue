@@ -1,162 +1,197 @@
 <template>
   <div class="play-history">
-    <div class="list-header">
-      <div class="spacer"></div>
-      <div class="header-actions">
-        <button class="btn btn-outline"
-                @click="clearHistory"
-                v-if="playHistory.length > 0 && !isSelectMode">
-          清空历史
-        </button>
-        <button class="btn"
-                :class="{ 'active': isSelectMode }"
-                @click="toggleSelectMode"
-                v-if="playHistory.length > 0">
-          {{ isSelectMode ? '取消选择' : '批量选择' }}
-        </button>
-        <transition name="fade">
-          <div v-if="isSelectMode"
-               class="batch-actions">
-            <button class="btn btn-outline"
-                    @click="toggleSelectAll">
-              {{ isAllSelected ? '取消全选' : '全选' }}
-            </button>
-            <button class="btn btn-outline"
-                    @click="batchDelete"
-                    :disabled="selectedIds.length === 0">
-              删除
-            </button>
-            <button class="btn btn-outline"
-                    @click="batchAddToPlaylist"
-                    :disabled="selectedIds.length === 0">
-              添加到歌单
-            </button>
-          </div>
-        </transition>
-      </div>
-    </div>
+    <PlaybackToolbar
+      :model-value="sortMode"
+      :track-count="playHistory.length"
+      @update:model-value="handleSortModeChange"
+      @play-all="playAll"
+      @shuffle="handleShufflePlay"
+    >
+      <span class="panel-summary">共 {{ playHistory.length }} 首</span>
+      <button
+        class="toolbar-chip"
+        type="button"
+        @click="clearHistory"
+        v-if="playHistory.length > 0 && !isSelectMode"
+      >
+        <Icon icon="mdi:delete-outline" width="16" height="16" />
+        <span>清空历史</span>
+      </button>
+      <button
+        class="toolbar-chip"
+        type="button"
+        :class="{ active: isSelectMode }"
+        @click="toggleSelectMode"
+        v-if="playHistory.length > 0"
+      >
+        <Icon
+          :icon="isSelectMode ? 'mdi:close' : 'mdi:checkbox-multiple-marked-outline'"
+          width="16"
+          height="16"
+        />
+        <span>{{ isSelectMode ? '取消选择' : '批量选择' }}</span>
+      </button>
+    </PlaybackToolbar>
 
-    <div v-if="playHistory.length > 0"
-         class="table-header">
+    <transition name="fade">
+      <div v-if="isSelectMode" class="batch-actions">
+        <button class="toolbar-chip" type="button" @click="toggleSelectAll">
+          {{ isAllSelected ? '取消全选' : '全选' }}
+        </button>
+        <button
+          class="toolbar-chip"
+          type="button"
+          @click="batchDelete"
+          :disabled="selectedIds.length === 0"
+        >
+          删除
+        </button>
+        <button
+          class="toolbar-chip"
+          type="button"
+          @click="batchAddToPlaylist"
+          :disabled="selectedIds.length === 0"
+        >
+          添加到歌单
+        </button>
+      </div>
+    </transition>
+
+    <div v-if="playHistory.length > 0" class="table-header">
       <div class="table-header-checkbox"></div>
       <div class="table-header-title">歌曲</div>
       <div class="table-header-artist">作者</div>
       <div class="table-header-actions">操作</div>
     </div>
 
-    <div class="list-content">
+    <div class="list-content" ref="listContentRef" @scroll="handleHistoryScroll">
       <div class="history-list">
-        <div class="history-item"
-             :class="{ 'selected': selectedIdSet.has(item.id), 'active': audioStore.currentAudio?.id === item.id }"
-             v-for="item in playHistory"
-             :key="item.id"
-             @click="isSelectMode ? toggleSelect(item.id) : playTrack(item)">
-          <div v-if="isSelectMode"
-               class="item-checkbox"
-               @click.stop="toggleSelect(item.id)">
-            <Icon :icon="selectedIdSet.has(item.id) ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'"
-                  width="20"
-                  height="20" />
+        <div
+          v-if="virtualTopSpacerHeight > 0"
+          class="virtual-spacer"
+          :style="{ height: virtualTopSpacerHeight + 'px' }"
+        ></div>
+        <div
+          v-for="item in renderedHistory"
+          :key="item.id"
+          class="history-item"
+          :class="{
+            selected: selectedIdSet.has(item.id),
+            active: audioStore.currentAudio?.id === item.id,
+          }"
+          @click="isSelectMode ? toggleSelect(item.id) : playTrack(item)"
+        >
+          <div v-if="isSelectMode" class="item-checkbox" @click.stop="toggleSelect(item.id)">
+            <Icon
+              :icon="
+                selectedIdSet.has(item.id) ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'
+              "
+              width="20"
+              height="20"
+            />
           </div>
           <div class="item-info">
-            <HighlightedText class="item-title"
-                             :title="item.title"
-                             :text="item.title"
-                             :keyword="searchKeyword" />
+            <HighlightedText
+              class="item-title"
+              :title="item.title"
+              :text="item.title"
+              :keyword="searchKeyword"
+            />
           </div>
           <div class="item-artist">
-            <div class="item-artist-text"
-                 :title="item.artist">{{ item.artist }}</div>
+            <div class="item-artist-text" :title="item.artist">{{ item.artist }}</div>
           </div>
           <div class="item-actions">
-            <button class="action-btn heart-btn"
-                    :class="{ 'active': isFavorite(item.id) }"
-                    @click.stop="toggleFavorite(item)"
-                    :title="isFavorite(item.id) ? '取消收藏' : '收藏'">
-              <Icon :icon="isFavorite(item.id) ? 'mdi:heart' : 'mdi:heart-outline'"
-                    width="18"
-                    height="18" />
+            <button
+              class="action-btn heart-btn"
+              :class="{ active: isFavorite(item.id) }"
+              @click.stop="toggleFavorite(item)"
+              :title="isFavorite(item.id) ? '取消收藏' : '收藏'"
+              :aria-label="isFavorite(item.id) ? '取消收藏' : '收藏'"
+            >
+              <Icon
+                :icon="isFavorite(item.id) ? 'mdi:heart' : 'mdi:heart-outline'"
+                width="18"
+                height="18"
+              />
             </button>
-            <TrackActionMenu :items="historyMenuItems"
-                             @select="(action) => handleMenuSelect(item, action)" />
+            <TrackActionMenu
+              :items="historyMenuItems"
+              @select="(action) => handleMenuSelect(item, action)"
+            />
           </div>
         </div>
+        <div
+          v-if="virtualBottomSpacerHeight > 0"
+          class="virtual-spacer"
+          :style="{ height: virtualBottomSpacerHeight + 'px' }"
+        ></div>
       </div>
     </div>
 
-    <div class="empty-state"
-         v-if="playHistory.length === 0">
-      <Icon icon="mdi:history"
-            width="48"
-            height="48"
-            class="empty-icon" />
+    <div class="empty-state" v-if="playHistory.length === 0">
+      <Icon icon="mdi:history" width="48" height="48" class="empty-icon" />
       <p>暂无播放历史</p>
     </div>
 
     <Teleport to="body">
-      <div v-if="showClearConfirm"
-           class="confirm-modal-overlay"
-           @click="cancelClearHistory">
-        <div class="confirm-modal"
-             @click.stop>
+      <div v-if="showClearConfirm" class="confirm-modal-overlay" @click="cancelClearHistory">
+        <div class="confirm-modal" @click.stop>
           <div class="confirm-modal-title">确认清空</div>
           <div class="confirm-modal-content">确定要清空所有播放历史吗？此操作不可撤销</div>
           <div class="confirm-modal-actions">
-            <button class="confirm-btn cancel"
-                    @click="cancelClearHistory">取消</button>
-            <button class="confirm-btn confirm"
-                    @click="confirmClearHistory">确定清空</button>
+            <button class="confirm-btn cancel" @click="cancelClearHistory">取消</button>
+            <button class="confirm-btn confirm" @click="confirmClearHistory">确定清空</button>
           </div>
         </div>
       </div>
 
-      <div v-if="showBatchDeleteConfirm"
-           class="confirm-modal-overlay"
-           @click="cancelBatchDelete">
-        <div class="confirm-modal"
-             @click.stop>
+      <div v-if="showBatchDeleteConfirm" class="confirm-modal-overlay" @click="cancelBatchDelete">
+        <div class="confirm-modal" @click.stop>
           <div class="confirm-modal-title">确认删除</div>
-          <div class="confirm-modal-content">确定要删除选中的 {{ selectedIds.length }} 条播放历史吗？此操作不可撤销</div>
+          <div class="confirm-modal-content">
+            确定要删除选中的 {{ selectedIds.length }} 条播放历史吗？此操作不可撤销
+          </div>
           <div class="confirm-modal-actions">
-            <button class="confirm-btn cancel"
-                    @click="cancelBatchDelete">取消</button>
-            <button class="confirm-btn confirm"
-                    @click="confirmBatchDelete">确定删除</button>
+            <button class="confirm-btn cancel" @click="cancelBatchDelete">取消</button>
+            <button class="confirm-btn confirm" @click="confirmBatchDelete">确定删除</button>
           </div>
         </div>
       </div>
     </Teleport>
 
     <Teleport to="body">
-      <div v-if="showAddToPlaylistMenu"
-           class="add-to-playlist-overlay"
-           @click="closeAddToPlaylistMenu">
-        <div class="add-to-playlist-modal"
-             @click.stop>
+      <div
+        v-if="showAddToPlaylistMenu"
+        class="add-to-playlist-overlay"
+        @click="closeAddToPlaylistMenu"
+      >
+        <div class="add-to-playlist-modal" @click.stop>
           <div class="modal-header">
-            <h4>{{ selectedTracksForPlaylist.length > 1 ? '添加 ' + selectedTracksForPlaylist.length + ' 首到歌单' : '添加到歌单' }}</h4>
-            <button class="close-btn"
-                    @click="closeAddToPlaylistMenu">
-              <Icon icon="mdi:close"
-                    width="20"
-                    height="20" />
+            <h4>
+              {{
+                selectedTracksForPlaylist.length > 1
+                  ? '添加 ' + selectedTracksForPlaylist.length + ' 首到歌单'
+                  : '添加到歌单'
+              }}
+            </h4>
+            <button class="close-btn" @click="closeAddToPlaylistMenu" aria-label="关闭">
+              <Icon icon="mdi:close" width="20" height="20" />
             </button>
           </div>
           <div class="modal-body">
-            <div v-if="playlists.length === 0"
-                 class="empty-playlists">
+            <div v-if="playlists.length === 0" class="empty-playlists">
               <p>暂无歌单</p>
               <p class="hint">请先创建歌单</p>
             </div>
-            <div v-else
-                 class="playlist-list">
-              <div v-for="playlist in playlists"
-                   :key="playlist.id"
-                   class="playlist-item"
-                   @click="addToPlaylist(playlist.id)">
-                <Icon icon="mdi:playlist-music"
-                      width="20"
-                      height="20" />
+            <div v-else class="playlist-list">
+              <div
+                v-for="playlist in playlists"
+                :key="playlist.id"
+                class="playlist-item"
+                @click="addToPlaylist(playlist.id)"
+              >
+                <Icon icon="mdi:playlist-music" width="20" height="20" />
                 <span>{{ playlist.name }}</span>
                 <span class="track-count">{{ playlist.tracks.length }} 首</span>
               </div>
@@ -169,26 +204,46 @@
 </template>
 
 <script setup>
-import { ref, computed, inject, Teleport } from 'vue'
+import { ref, computed, inject } from 'vue'
 import { useAudioStore } from '../stores/audio'
-import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue/offline'
 import userDataApi from '../api/userData'
 import HighlightedText from './HighlightedText.vue'
 import TrackActionMenu from './TrackActionMenu.vue'
+import PlaybackToolbar from './PlaybackToolbar.vue'
 import { useSearchHighlight } from '../composables/useSearchHighlight'
 import { useTrackActions } from '../composables/useTrackActions'
 import { toastSuccess, toastInfo } from '../utils/toast'
 import { hasSameTrack } from '../utils/trackIdentity'
-import {
-  PLAYLISTS_STORAGE_KEY,
-  touchPlaylist,
-  writeScopedStorageItem,
-} from '../utils/syncData'
+import { PLAYLISTS_STORAGE_KEY, touchPlaylist, writeScopedStorageItem } from '../utils/syncData'
 import { hasStoredUserInfo } from '../utils/userInfoStorage'
+import { shuffleTracks, sortTracks } from '../utils/trackSort'
+import { usePlaybackSortOrder } from '../composables/usePlaybackSortOrder'
+import { useVirtualList } from '../composables/useVirtualList'
 
 const audioStore = useAudioStore()
 const playHistory = computed(() => audioStore.playHistory)
+const sortMode = ref('default')
+const visibleHistory = computed(() => sortTracks(playHistory.value, sortMode.value))
+const { handleSortModeChange } = usePlaybackSortOrder(
+  sortMode,
+  (mode) => sortTracks(playHistory.value, mode),
+  audioStore
+)
 const { searchKeyword } = useSearchHighlight()
+
+const listContentRef = ref(null)
+const {
+  visibleItems: renderedHistory,
+  topSpacerHeight: virtualTopSpacerHeight,
+  bottomSpacerHeight: virtualBottomSpacerHeight,
+  handleScroll: handleHistoryScroll,
+} = useVirtualList({
+  items: visibleHistory,
+  rowHeight: 44,
+  containerRef: listContentRef,
+  overscan: 6,
+})
 
 const showClearConfirm = ref(false)
 const showBatchDeleteConfirm = ref(false)
@@ -198,10 +253,7 @@ const selectedIds = ref([])
 const selectedIdSet = computed(() => new Set(selectedIds.value))
 
 const isAllSelected = computed(() => {
-  return (
-    playHistory.value.length > 0 &&
-    selectedIds.value.length === playHistory.value.length
-  )
+  return playHistory.value.length > 0 && selectedIds.value.length === playHistory.value.length
 })
 
 const showAddToPlaylistMenu = ref(false)
@@ -243,9 +295,7 @@ const addToPlaylist = (playlistId) => {
 
   if (addedCount === 0) {
     toastInfo(
-      selectedTracksForPlaylist.value.length > 1
-        ? '选中的歌曲都已在歌单中'
-        : '这首歌已在歌单中'
+      selectedTracksForPlaylist.value.length > 1 ? '选中的歌曲都已在歌单中' : '这首歌已在歌单中'
     )
     return
   }
@@ -265,9 +315,7 @@ const addToPlaylist = (playlistId) => {
   if (skippedCount > 0) {
     toastSuccess(`已添加 ${addedCount} 首，${skippedCount} 首已存在`)
   } else {
-    toastSuccess(
-      addedCount > 1 ? `已添加 ${addedCount} 首到歌单` : '已添加到歌单'
-    )
+    toastSuccess(addedCount > 1 ? `已添加 ${addedCount} 首到歌单` : '已添加到歌单')
   }
 }
 
@@ -344,17 +392,33 @@ const confirmBatchDelete = () => {
 }
 
 const batchAddToPlaylist = () => {
-  const selectedTracks = playHistory.value.filter((item) =>
-    selectedIdSet.value.has(item.id)
-  )
+  const selectedTracks = playHistory.value.filter((item) => selectedIdSet.value.has(item.id))
   if (selectedTracks.length > 0) {
     openAddToPlaylistModal(selectedTracks)
   }
 }
 
 const playTrack = (track) => {
-  audioStore.setPlaylist(audioStore.playHistory)
+  audioStore.setPlaylist(visibleHistory.value)
   audioStore.playAudio(track)
+}
+
+const playAll = () => {
+  const list = visibleHistory.value
+  if (!list.length) {
+    return
+  }
+  audioStore.setPlaylist(list)
+  audioStore.playAudio(list[0])
+}
+
+const handleShufflePlay = () => {
+  const list = shuffleTracks(visibleHistory.value)
+  if (!list.length) {
+    return
+  }
+  audioStore.setPlaylist(list)
+  audioStore.playAudio(list[0])
 }
 
 const isFavorite = (trackId) => {
@@ -397,60 +461,20 @@ const handleMenuSelect = (track, action) => {
   overflow: hidden;
 }
 
-.list-header {
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border-color);
-  flex-shrink: 0;
-  display: flex;
+.panel-summary {
+  display: inline-flex;
   align-items: center;
-
-  .header-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-  }
-
-  .spacer {
-    flex: 1;
-  }
-
-  .btn {
-    padding: 6px 16px;
-    background: rgba(255, 255, 255, 0.1);
-    color: var(--text-primary);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 13px;
-    transition: all 0.2s;
-    white-space: nowrap;
-
-    &:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.15);
-    }
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    &.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: white;
-    }
-  }
-
-  .batch-actions {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-shrink: 0;
-  }
+  margin-right: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
-.spacer {
-  flex: 1;
+.batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
 }
 
 .list-content {
@@ -518,6 +542,8 @@ const handleMenuSelect = (track, action) => {
   .history-item {
     display: flex;
     align-items: center;
+    min-height: 40px;
+    box-sizing: border-box;
     border-radius: 8px;
     margin-bottom: 4px;
     cursor: pointer;
@@ -630,7 +656,7 @@ const handleMenuSelect = (track, action) => {
   transition: all 0.2s;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--surface-3);
     color: var(--text-primary);
   }
 
@@ -647,11 +673,11 @@ const handleMenuSelect = (track, action) => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--overlay-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 10000;
   backdrop-filter: blur(4px);
 }
 
@@ -696,11 +722,11 @@ const handleMenuSelect = (track, action) => {
   border: none;
 
   &.cancel {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--surface-3);
     color: var(--text-primary);
 
     &:hover {
-      background: rgba(255, 255, 255, 0.15);
+      background: var(--surface-hover);
     }
   }
 
@@ -720,11 +746,11 @@ const handleMenuSelect = (track, action) => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--overlay-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 10000;
   backdrop-filter: blur(4px);
 }
 
@@ -769,7 +795,7 @@ const handleMenuSelect = (track, action) => {
   transition: all 0.2s;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--surface-3);
     color: var(--text-primary);
   }
 }

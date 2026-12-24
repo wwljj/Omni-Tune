@@ -1,24 +1,25 @@
 <template>
   <Teleport to="body">
-    <div v-if="visible"
-         class="title-edit-modal-overlay"
-         @click="handleCancel">
-      <div class="title-edit-modal"
-           @click.stop>
+    <div v-if="visible" class="title-edit-modal-overlay" @click="handleCancel">
+      <div
+        class="title-edit-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="编辑标题"
+        @click.stop
+      >
         <h3>{{ title }}</h3>
-        <input ref="inputRef"
-               :value="modelValue"
-               class="title-edit-input"
-               :placeholder="placeholder"
-               @input="handleInput"
-               @keyup.enter="handleConfirm" />
+        <input
+          ref="inputRef"
+          :value="modelValue"
+          class="title-edit-input"
+          :placeholder="placeholder"
+          @input="handleInput"
+          @keyup.enter="handleConfirm"
+        />
         <div class="title-edit-actions">
-          <button class="title-edit-btn cancel"
-                  @click="handleCancel">
-            取消
-          </button>
-          <button class="title-edit-btn confirm"
-                  @click="handleConfirm">
+          <button class="title-edit-btn cancel" @click="handleCancel">取消</button>
+          <button class="title-edit-btn confirm" @click="handleConfirm">
             {{ confirmText }}
           </button>
         </div>
@@ -53,12 +54,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits([
-  'update:modelValue',
-  'update:visible',
-  'confirm',
-  'cancel',
-])
+const emit = defineEmits(['update:modelValue', 'update:visible', 'confirm', 'cancel'])
 
 const inputRef = ref(null)
 
@@ -116,7 +112,7 @@ const handleConfirm = () => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: var(--overlay-backdrop);
   backdrop-filter: blur(10px);
   display: flex;
   align-items: flex-start;
@@ -128,11 +124,7 @@ const handleConfirm = () => {
 }
 
 .title-edit-modal {
-  background: linear-gradient(
-    145deg,
-    rgba(30, 41, 59, 0.98),
-    rgba(15, 23, 42, 0.98)
-  );
+  background: var(--panel-bg-strong);
   border-radius: 20px;
   padding: 36px;
   width: 440px;
@@ -156,7 +148,7 @@ const handleConfirm = () => {
   padding: 16px 20px;
   border-radius: 12px;
   border: 1px solid rgba(14, 165, 233, 0.3);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
   color: var(--text-primary);
   font-size: 16px;
   outline: none;
@@ -168,7 +160,7 @@ const handleConfirm = () => {
 .title-edit-input:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-3);
 }
 
 .title-edit-input::placeholder {
@@ -192,13 +184,13 @@ const handleConfirm = () => {
 }
 
 .title-edit-btn.cancel {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-3);
   color: var(--text-primary);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--surface-3);
 }
 
 .title-edit-btn.cancel:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--surface-3);
 }
 
 .title-edit-btn.confirm {

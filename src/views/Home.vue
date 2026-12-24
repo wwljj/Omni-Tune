@@ -6,300 +6,81 @@
       <div class="orb orb-3"></div>
     </div>
 
-    <div class="top-nav">
-      <div v-if="!hideTopNavActions"
-           class="user-section">
-        <div v-if="userInfo"
-             class="user-info"
-             title="账号菜单"
-             @click.stop="toggleUserMenu">
-          <div class="avatar-wrapper">
-            <img :src="getProxyUrl(userInfo.avatar)"
-                 class="user-avatar"
-                 alt="头像"
-                 referrerPolicy="no-referrer" />
-            <div v-if="isSyncing"
-                 class="sync-indicator"
-                 title="正在同步...">
-              <Icon icon="mdi:sync"
-                    width="12"
-                    height="12"
-                    class="syncing-icon" />
-            </div>
-          </div>
-          <span class="user-name">{{ userInfo.username }}</span>
-          <Icon icon="mdi:chevron-down"
-                class="user-chevron"
-                width="16"
-                height="16" />
+    <TopNavAccount
+      :user-info="userInfo"
+      :is-syncing="isSyncing"
+      :is-page-refreshing="isPageRefreshing"
+      :show-user-menu="showUserMenu"
+      :account-user-id-label="accountUserIdLabel"
+      :account-sync-scope-label="accountSyncScopeLabel"
+      :account-sync-status="accountSyncStatus"
+      :account-sync-snapshot="accountSyncSnapshot"
+      :hide-actions="hideTopNavActions"
+      @toggle-user-menu="toggleUserMenu"
+      @page-refresh="handlePageRefresh"
+      @user-menu-refresh="handleUserMenuRefresh"
+      @open-settings="openSettingsFromMenu"
+      @request-logout="requestLogoutConfirm"
+      @open-login="openLoginModal"
+    />
 
-          <div v-if="showUserMenu"
-               class="user-menu">
-            <div class="menu-header">
-              <img :src="getProxyUrl(userInfo.avatar)"
-                   class="menu-avatar"
-                   alt="头像"
-                   referrerPolicy="no-referrer" />
-              <div class="menu-user-info">
-                <div class="menu-username">{{ userInfo.username }}</div>
-                <div class="menu-level">
-                  <Icon icon="mdi:star"
-                        width="14"
-                        height="14" />
-                  Lv.{{ userInfo.level }}
-                  <span v-if="userInfo.isVip"
-                        class="vip-badge">VIP</span>
-                </div>
-              </div>
-            </div>
-            <div class="menu-body">
-              <div class="menu-meta-grid">
-                <div class="menu-meta-item">
-                  <span class="menu-meta-label">UID</span>
-                  <span class="menu-meta-value">{{ accountUserIdLabel }}</span>
-                </div>
-                <div class="menu-meta-item">
-                  <span class="menu-meta-label">同步账号</span>
-                  <span class="menu-meta-value">{{ accountSyncScopeLabel }}</span>
-                </div>
-              </div>
-
-              <div class="menu-sync-card"
-                   :class="`is-${accountSyncStatus.tone}`">
-                <div class="menu-sync-row">
-                  <div class="menu-sync-title">
-                    <Icon :icon="accountSyncStatus.icon"
-                          width="16"
-                          height="16" />
-                    <span>{{ accountSyncStatus.title }}</span>
-                  </div>
-                  <span v-if="accountSyncStatus.timeLabel"
-                        class="menu-sync-time">{{ accountSyncStatus.timeLabel }}</span>
-                </div>
-                <div class="menu-sync-description">{{ accountSyncStatus.description }}</div>
-              </div>
-
-              <div class="menu-stat-grid">
-                <div class="menu-stat-item">
-                  <span class="menu-stat-value">{{ accountSyncSnapshot.playHistory }}</span>
-                  <span class="menu-stat-label">历史</span>
-                </div>
-                <div class="menu-stat-item">
-                  <span class="menu-stat-value">{{ accountSyncSnapshot.playlists }}</span>
-                  <span class="menu-stat-label">歌单</span>
-                </div>
-                <div class="menu-stat-item">
-                  <span class="menu-stat-value">{{ accountSyncSnapshot.favorites }}</span>
-                  <span class="menu-stat-label">最爱</span>
-                </div>
-                <div class="menu-stat-item">
-                  <span class="menu-stat-value">{{ accountSyncSnapshot.downloads }}</span>
-                  <span class="menu-stat-label">下载</span>
-                </div>
-              </div>
-
-              <div class="menu-actions">
-                <button class="menu-item"
-                        :disabled="isPageRefreshing"
-                        @click.stop="handlePageRefresh">
-                  <Icon :icon="isPageRefreshing ? 'mdi:loading' : 'mdi:refresh'"
-                        width="18"
-                        height="18"
-                        :class="{ spinning: isPageRefreshing }" />
-                  重载页面缓存
-                </button>
-                <button class="menu-item"
-                        :disabled="isSyncing"
-                        @click.stop="handleUserMenuRefresh">
-                  <Icon :icon="isSyncing ? 'mdi:loading' : 'mdi:cloud-sync'"
-                        width="18"
-                        height="18"
-                        :class="{ spinning: isSyncing }" />
-                  同步云端数据
-                </button>
-                <button class="menu-item"
-                        @click.stop="openSettingsFromMenu">
-                  <Icon icon="mdi:cog"
-                        width="18"
-                        height="18" />
-                  账号与设置
-                </button>
-                <button class="menu-item danger"
-                        @click.stop="requestLogoutConfirm">
-                  <Icon icon="mdi:logout"
-                        width="18"
-                        height="18" />
-                  退出登录
-                </button>
-              </div>
-
-              <div class="menu-note">退出仅影响当前设备登录状态，不会删除云端数据。</div>
-            </div>
-          </div>
-        </div>
-        <button v-else
-                class="login-link"
-                title="登录账号"
-                @click="openLoginModal">
-          <Icon icon="mdi:login"
-                width="18"
-                height="18" />
-          <span class="top-nav-label">登录</span>
-        </button>
-      </div>
-    </div>
-
-    <BilibiliLoginModal v-if="showLoginModal"
-                        :visible="showLoginModal"
-                        @close="closeLoginModal"
-                        @login-success="handleLoginSuccess" />
+    <BilibiliLoginModal
+      v-if="showLoginModal"
+      :visible="showLoginModal"
+      @close="closeLoginModal"
+      @login-success="handleLoginSuccess"
+    />
 
     <!-- 登录提示弹窗 -->
     <transition name="prompt-fade">
-      <div v-if="showLoginPrompt"
-           class="login-prompt-overlay"
-           @click="dismissLoginPrompt">
-        <div class="login-prompt-modal"
-             @click.stop>
+      <div v-if="showLoginPrompt" class="login-prompt-overlay" @click="dismissLoginPrompt">
+        <div class="login-prompt-modal" @click.stop>
           <div class="prompt-header">
-            <Icon icon="mdi:account-sync"
-                  width="32"
-                  height="32"
-                  class="prompt-icon" />
+            <Icon icon="mdi:account-sync" width="32" height="32" class="prompt-icon" />
             <div class="prompt-title">同步您的歌曲数据</div>
           </div>
           <div class="prompt-body">
-            <p>扫码登录B站账号后，您的播放历史、下载列表、歌单和收藏将自动同步到云端，换设备也能继续听！</p>
+            <p>
+              扫码登录B站账号后，您的播放历史、下载列表、歌单和收藏将自动同步到云端，换设备也能继续听！
+            </p>
           </div>
           <div class="prompt-footer">
-            <button class="prompt-btn primary"
-                    @click="handlePromptClick">
-              点击跳转登录
-            </button>
-            <button class="prompt-btn secondary"
-                    @click="dismissLoginPrompt">
-              暂不登录
-            </button>
+            <button class="prompt-btn primary" @click="handlePromptClick">点击跳转登录</button>
+            <button class="prompt-btn secondary" @click="dismissLoginPrompt">暂不登录</button>
           </div>
         </div>
       </div>
     </transition>
 
-    <div class="hero-section">
-      <div class="hero-content">
-
-        <div class="search-container">
-          <form @submit.prevent="handleSearch"
-                class="search-form"
-                ref="searchFormRef">
-            <div class="search-input-wrapper">
-              <Icon icon="mdi:magnify"
-                    width="24"
-                    height="24"
-                    class="search-icon" />
-              <input type="text"
-                     ref="searchInputRef"
-                     v-model="keyword"
-                     placeholder="搜索你喜欢的音乐..."
-                     class="search-input"
-                     @focus="handleInputFocus"
-                     @input="handleSearchInput"
-                     :disabled="loading" />
-              <div class="search-glow"></div>
-            </div>
-            <button type="submit"
-                    class="search-button"
-                    :disabled="loading">
-              <Icon v-if="!loading"
-                    icon="mdi:search"
-                    width="22"
-                    height="22" />
-              <Icon v-else
-                    icon="mdi:loading"
-                    width="22"
-                    height="22"
-                    class="spinning" />
-              <span>搜索</span>
-            </button>
-          </form>
-        </div>
-
-      </div>
-    </div>
-
-    <div v-if="showSearchSuggestions"
-         ref="searchHistoryRef"
-         class="search-history"
-         :style="historyStyle">
-      <div class="history-header">
-        <span class="history-title">{{ keyword.trim() ? '猜你想搜' : '搜索历史' }}</span>
-        <button class="clear-history-btn"
-                v-if="!keyword.trim() && searchHistory.length > 0"
-                @click="showClearHistoryConfirm = true">
-          <Icon icon="mdi:delete-outline"
-                width="16"
-                height="16" />
-          清空
-        </button>
-      </div>
-      <div class="history-list">
-        <div v-for="(item, index) in visibleSearchSuggestions"
-             :key="`${item.type}-${item.text}-${index}`"
-             class="history-item">
-          <div class="history-item-content"
-               @mousedown.prevent="handleHistoryClick(item.text)">
-            <Icon :icon="item.icon"
-                  width="16"
-                  height="16" />
-            <span class="history-text">{{ item.text }}</span>
-            <span v-if="item.label"
-                  class="history-label">{{ item.label }}</span>
-          </div>
-          <button v-if="item.type === 'history'"
-                  class="delete-history-item"
-                  @mousedown.prevent.stop="deleteHistoryItem(item.historyIndex)"
-                  title="删除">
-            <Icon icon="mdi:close"
-                  width="14"
-                  height="14" />
-          </button>
-        </div>
-      </div>
-    </div>
+    <SearchSection
+      v-if="!hideTopNavActions"
+      v-model:keyword="keyword"
+      :loading="loading"
+      :search-history="searchHistory"
+      :suggestions="visibleSearchSuggestions"
+      :show-suggestions="showSearchSuggestions"
+      @focus="handleInputFocus"
+      @input="handleSearchInput"
+      @search="handleSearch"
+      @history-click="handleHistoryClick"
+      @delete-history="deleteHistoryItem"
+      @clear-history="confirmClearHistory"
+      @close="showSearchHistory = false"
+    />
 
     <Teleport to="body">
-      <div v-if="showClearHistoryConfirm"
-           class="confirm-modal-overlay"
-           @click="cancelClearHistory">
-        <div class="confirm-modal"
-             @click.stop>
-          <div class="confirm-modal-title">确认清空</div>
-          <div class="confirm-modal-content">确定要清空所有搜索历史吗？此操作不可撤销。</div>
-          <div class="confirm-modal-actions">
-            <button class="confirm-btn cancel"
-                    @click="cancelClearHistory">取消</button>
-            <button class="confirm-btn confirm"
-                    @click="confirmClearHistory">确定清空</button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
-
-    <Teleport to="body">
-      <div v-if="showLogoutConfirm"
-           class="confirm-modal-overlay"
-           @click="cancelLogoutConfirm">
-        <div class="confirm-modal"
-             @click.stop>
+      <div v-if="showLogoutConfirm" class="confirm-modal-overlay" @click="cancelLogoutConfirm">
+        <div class="confirm-modal" @click.stop>
           <div class="confirm-modal-title">确认退出</div>
           <div class="confirm-modal-content">
-            将退出当前设备上的 {{ userInfo?.username || '当前账号' }}，不会删除云端数据，也不会影响其他设备已保存的数据。
+            将退出当前设备上的
+            {{
+              userInfo?.username || '当前账号'
+            }}，不会删除云端数据，也不会影响其他设备已保存的数据。
           </div>
           <div class="confirm-modal-actions">
-            <button class="confirm-btn cancel"
-                    @click="cancelLogoutConfirm">取消</button>
-            <button class="confirm-btn confirm"
-                    @click="confirmLogout">确定退出</button>
+            <button class="confirm-btn cancel" @click="cancelLogoutConfirm">取消</button>
+            <button class="confirm-btn confirm" @click="confirmLogout">确定退出</button>
           </div>
         </div>
       </div>
@@ -307,163 +88,127 @@
 
     <div class="results-container">
       <div class="tabs-container">
-        <div class="tabs">
-          <button class="tab"
-                  :class="{ 'active': activeTab === 'search' }"
-                  @click="activeTab = 'search'">
-            <Icon icon="mdi:search"
-                  width="18"
-                  height="18" />
-            <span>搜索结果</span>
-          </button>
-          <button class="tab"
-                  :class="{ 'active': activeTab === 'history' }"
-                  @click="activeTab = 'history'">
-            <Icon icon="mdi:history"
-                  width="18"
-                  height="18" />
-            <span>播放历史</span>
-          </button>
-          <button class="tab"
-                  :class="{ 'active': activeTab === 'downloads' }"
-                  @click="activeTab = 'downloads'">
-            <Icon icon="mdi:download"
-                  width="18"
-                  height="18" />
-            <span>下载列表</span>
-          </button>
-          <button class="tab"
-                  :class="{ 'active': activeTab === 'local' }"
-                  @click="activeTab = 'local'">
-            <Icon icon="mdi:cloud-outline"
-                  width="18"
-                  height="18" />
-            <span>云端音乐</span>
-          </button>
-          <button class="tab"
-                  :class="{ 'active': activeTab === 'playlists' }"
-                  @click="activeTab = 'playlists'">
-            <Icon icon="mdi:playlist-music"
-                  width="18"
-                  height="18" />
-            <span>我的歌单</span>
-          </button>
-          <button class="tab"
-                  :class="{ 'active': activeTab === 'favorites' }"
-                  @click="activeTab = 'favorites'">
-            <Icon icon="mdi:heart"
-                  width="18"
-                  height="18" />
-            <span>我的最爱</span>
+        <div class="tabs" role="tablist" aria-label="内容分类">
+          <button
+            v-for="tab in NAV_TABS"
+            :key="tab.value"
+            class="tab"
+            :class="{ active: activeTab === tab.value }"
+            @click="activeTab = tab.value"
+            role="tab"
+            :aria-selected="activeTab === tab.value"
+          >
+            <Icon :icon="tab.icon" width="18" height="18" />
+            <span>{{ tab.label }}</span>
           </button>
         </div>
+        <button
+          class="tabs-mobile-trigger"
+          type="button"
+          aria-label="切换内容分类"
+          aria-haspopup="dialog"
+          :aria-expanded="showMobileNavSheet"
+          @click="showMobileNavSheet = true"
+        >
+          <span class="tabs-mobile-trigger-icon">
+            <Icon :icon="activeTabMeta.icon" width="18" height="18" />
+          </span>
+          <span class="tabs-mobile-trigger-text">
+            <span class="tabs-mobile-trigger-caption">当前分类</span>
+            <span class="tabs-mobile-trigger-label">{{ activeTabMeta.label }}</span>
+          </span>
+          <span class="tabs-mobile-trigger-action">
+            <span>切换</span>
+            <Icon
+              icon="mdi:chevron-down"
+              width="18"
+              height="18"
+              class="tabs-mobile-trigger-chevron"
+            />
+          </span>
+        </button>
       </div>
 
-      <transition name="fade-slide"
-                  mode="out-in">
-        <div v-if="activeTab === 'search'"
-             key="search"
-             class="tab-content">
-          <div v-if="loading"
-               class="loading">
-            <div class="results-loading-spinner"></div>
-            <p>加载中...</p>
-          </div>
-
-          <div v-else-if="tracks.length > 0"
-               class="search-results-shell">
-            <div class="list-header">
-              <div class="header-song">歌曲</div>
-              <div class="header-artist">作者</div>
-              <div class="header-actions">操作</div>
+      <Teleport to="body">
+        <transition name="nav-sheet">
+          <div v-if="showMobileNavSheet" class="nav-sheet-overlay" @click="closeMobileNavSheet">
+            <div
+              class="nav-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label="内容分类"
+              @click.stop
+            >
+              <div class="nav-sheet-handle"></div>
+              <div class="nav-sheet-header">
+                <div class="nav-sheet-title">内容分类</div>
+                <div class="nav-sheet-hint">选择一个分类查看内容</div>
+              </div>
+              <div class="nav-sheet-list">
+                <button
+                  v-for="tab in NAV_TABS"
+                  :key="tab.value"
+                  type="button"
+                  class="nav-sheet-item"
+                  :class="{ active: activeTab === tab.value }"
+                  :aria-current="activeTab === tab.value ? 'page' : undefined"
+                  @click="selectMobileTab(tab.value)"
+                >
+                  <span class="nav-sheet-item-icon">
+                    <Icon :icon="tab.icon" width="20" height="20" />
+                  </span>
+                  <span class="nav-sheet-item-text">
+                    <span class="nav-sheet-item-label">{{ tab.label }}</span>
+                    <span class="nav-sheet-item-desc">{{ tab.desc }}</span>
+                  </span>
+                  <Icon
+                    v-if="activeTab === tab.value"
+                    icon="mdi:check"
+                    width="18"
+                    height="18"
+                    class="nav-sheet-check"
+                  />
+                </button>
+              </div>
             </div>
-            <div class="tracks-container">
-              <TrackItem v-for="track in tracks"
-                         :key="track.id"
-                         :track="track"
-                         :is-active="audioStore.currentAudio?.id === track.id"
-                         @play="handlePlay" />
-            </div>
           </div>
+        </transition>
+      </Teleport>
 
-          <div v-if="totalPages > 1"
-               class="pagination-container">
-            <button class="pagination-btn"
-                    :disabled="currentPage === 1"
-                    @click="handlePrevPage">
-              <Icon icon="mdi:chevron-left"
-                    width="20"
-                    height="20" />
-              上一页
-            </button>
-
-            <div class="page-numbers">
-              <button v-for="page in Math.min(5, totalPages)"
-                      :key="page"
-                      class="page-number"
-                      :class="{ 'active': currentPage === page }"
-                      @click="handlePageClick(page)">
-                {{ page }}
-              </button>
-              <span v-if="totalPages > 5"
-                    class="page-dots">...</span>
-              <button v-if="totalPages > 5"
-                      class="page-number"
-                      :class="{ 'active': currentPage === totalPages }"
-                      @click="handlePageClick(totalPages)">
-                {{ totalPages }}
-              </button>
-            </div>
-
-            <button class="pagination-btn"
-                    :disabled="currentPage === totalPages"
-                    @click="handleNextPage">
-              下一页
-              <Icon icon="mdi:chevron-right"
-                    width="20"
-                    height="20" />
-            </button>
-          </div>
-
-          <div v-if="!loading && tracks.length === 0"
-               class="empty-container">
-            <div class="empty-icon">
-              <Icon icon="mdi:music-note-off"
-                    width="64"
-                    height="64" />
-            </div>
-            <p v-if="searched">暂无搜索结果</p>
-            <p v-else>请输入关键词搜索</p>
-          </div>
+      <transition name="fade-slide" mode="out-in">
+        <div v-if="activeTab === 'search'" key="search" class="tab-content">
+          <SearchResults
+            :tracks="tracks"
+            :loading="loading"
+            :searched="searched"
+            :error-message="searchError"
+            :current-page="currentPage"
+            :total-pages="totalPages"
+            @play="handlePlay"
+            @prev="handlePrevPage"
+            @next="handleNextPage"
+            @page="handlePageClick"
+            @retry="handleSearch"
+          />
         </div>
 
-        <div v-else-if="activeTab === 'history'"
-             key="history"
-             class="tab-content">
+        <div v-else-if="activeTab === 'history'" key="history" class="tab-content">
           <PlayHistory />
         </div>
 
-        <div v-else-if="activeTab === 'downloads'"
-             key="downloads"
-             class="tab-content">
+        <div v-else-if="activeTab === 'downloads'" key="downloads" class="tab-content">
           <DownloadList />
         </div>
 
-        <div v-else-if="activeTab === 'local'"
-             key="local"
-             class="tab-content">
+        <div v-else-if="activeTab === 'local'" key="local" class="tab-content">
           <LocalMusic />
         </div>
 
-        <div v-else-if="activeTab === 'playlists'"
-             key="playlists"
-             class="tab-content">
+        <div v-else-if="activeTab === 'playlists'" key="playlists" class="tab-content">
           <PlaylistManager />
         </div>
 
-        <div v-else-if="activeTab === 'favorites'"
-             key="favorites"
-             class="tab-content">
+        <div v-else-if="activeTab === 'favorites'" key="favorites" class="tab-content">
           <MyFavorites />
         </div>
       </transition>
@@ -480,19 +225,19 @@ import {
   onUnmounted,
   provide,
   inject,
-  nextTick,
-  Teleport,
   watch,
 } from 'vue'
 import { useAudioStore } from '../stores/audio'
+import { useQueuePanel } from '../composables/useQueuePanel'
 import { bilibiliApi } from '../api'
-import TrackItem from '../components/TrackItem.vue'
-import { Icon } from '@iconify/vue'
-import axios from 'axios'
+import TopNavAccount from '../components/TopNavAccount.vue'
+import SearchSection from '../components/SearchSection.vue'
+import { Icon } from '@iconify/vue/offline'
+import http from '../api/http'
 import { API_BASE_URL } from '../config/api'
 import userDataApi from '../api/userData'
 import { toastInfo, toastSuccess } from '../utils/toast'
-import { getProxyUrl } from '../utils/media'
+import { getErrorMessage } from '../utils/error'
 import {
   readAccountJsonStorage,
   readAccountTextStorage,
@@ -500,7 +245,7 @@ import {
   writeAccountTextStorage,
   writeAccountJsonStorage,
 } from '../utils/accountStorage'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import {
   getSyncState,
   getCurrentSyncUserId,
@@ -521,35 +266,74 @@ const SEARCH_HISTORY_STORAGE_KEY = 'search-history'
 const LAST_SYNC_AT_STORAGE_KEY = 'last-cloud-sync-at'
 const LOGIN_PROMPT_HANDLED_SESSION_KEY = 'omni-tune-login-prompt-handled'
 
-const PlayHistory = defineAsyncComponent(() =>
-  import('../components/PlayHistory.vue')
+const PlayHistory = defineAsyncComponent(() => import('../components/PlayHistory.vue'))
+const BilibiliLoginModal = defineAsyncComponent(
+  () => import('../components/BilibiliLoginModal.vue')
 )
-const BilibiliLoginModal = defineAsyncComponent(() =>
-  import('../components/BilibiliLoginModal.vue')
-)
-const DownloadList = defineAsyncComponent(() =>
-  import('../components/DownloadList.vue')
-)
-const LocalMusic = defineAsyncComponent(() =>
-  import('../components/LocalMusic.vue')
-)
-const PlaylistManager = defineAsyncComponent(() =>
-  import('../components/PlaylistManager.vue')
-)
-const MyFavorites = defineAsyncComponent(() =>
-  import('../components/MyFavorites.vue')
-)
+const DownloadList = defineAsyncComponent(() => import('../components/DownloadList.vue'))
+const LocalMusic = defineAsyncComponent(() => import('../components/LocalMusic.vue'))
+const PlaylistManager = defineAsyncComponent(() => import('../components/PlaylistManager.vue'))
+const MyFavorites = defineAsyncComponent(() => import('../components/MyFavorites.vue'))
+const SearchResults = defineAsyncComponent(() => import('../components/SearchResults.vue'))
 
 const router = useRouter()
 const route = useRoute()
 const audioStore = useAudioStore()
+const { openQueuePanel } = useQueuePanel()
 const keyword = ref('')
-const activeTab = ref('search')
+
+const NAV_TABS = [
+  { value: 'search', label: '搜索结果', icon: 'mdi:search', desc: '搜索并播放 B 站音频' },
+  { value: 'history', label: '播放历史', icon: 'mdi:history', desc: '最近播放过的歌曲' },
+  { value: 'downloads', label: '下载列表', icon: 'mdi:download', desc: '已下载到本地的音频' },
+  { value: 'local', label: '云端音乐', icon: 'mdi:cloud-outline', desc: '上传到云端的音乐' },
+  { value: 'playlists', label: '我的歌单', icon: 'mdi:playlist-music', desc: '管理你收藏的歌单' },
+  { value: 'favorites', label: '我的最爱', icon: 'mdi:heart', desc: '收藏的歌曲列表' },
+]
+const HOME_TABS = NAV_TABS.map((tab) => tab.value)
+const resolveInitialTab = () => {
+  const queryTab = typeof route.query.tab === 'string' ? route.query.tab : ''
+  return HOME_TABS.includes(queryTab) ? queryTab : 'search'
+}
+const activeTab = ref(resolveInitialTab())
+const activeTabMeta = computed(
+  () => NAV_TABS.find((tab) => tab.value === activeTab.value) || NAV_TABS[0]
+)
+const showMobileNavSheet = ref(false)
+const selectMobileTab = (tab) => {
+  if (HOME_TABS.includes(tab)) {
+    activeTab.value = tab
+  }
+  showMobileNavSheet.value = false
+}
+const closeMobileNavSheet = () => {
+  showMobileNavSheet.value = false
+}
+const handleNavSheetKeydown = (event) => {
+  if (event.key === 'Escape' && showMobileNavSheet.value) {
+    event.preventDefault()
+    closeMobileNavSheet()
+  }
+}
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === 'queue') {
+      openQueuePanel()
+      return
+    }
+    if (typeof tab === 'string' && HOME_TABS.includes(tab)) {
+      activeTab.value = tab
+    }
+  }
+)
 const loading = ref(false)
 const allTracks = ref([])
 const currentPage = ref(1)
 const totalPages = ref(1)
 const searched = ref(false)
+const searchError = ref('')
 const showLoginModal = ref(false)
 const userInfo = ref(null)
 const showUserMenu = ref(false)
@@ -561,11 +345,6 @@ const isPlaylistDetailOpen = ref(false)
 const searchHistory = ref([])
 let hasLoadedSearchHistory = false
 const showSearchHistory = ref(false)
-const searchFormRef = ref(null)
-const searchInputRef = ref(null)
-const searchHistoryRef = ref(null)
-const historyStyle = ref({})
-const showClearHistoryConfirm = ref(false)
 const showLogoutConfirm = ref(false)
 const accountSyncSnapshot = ref({
   playHistory: 0,
@@ -577,9 +356,7 @@ const lastSyncAt = ref(0)
 const lastSyncErrorMessage = ref('')
 const isMobileClient =
   typeof window !== 'undefined' &&
-  /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-    navigator.userAgent || ''
-  )
+  /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
 const AUTO_SYNC_INTERVAL_MS = isMobileClient ? 5 * 60 * 1000 : 2 * 60 * 1000
 const SYNC_VISIBILITY_DELAY_MS = isMobileClient ? 1400 : 250
 const SYNC_ONLINE_DELAY_MS = isMobileClient ? 2200 : 500
@@ -589,12 +366,9 @@ const CONSTRAINED_NETWORK_AUTO_SYNC_DELAY_MS = 8 * 60 * 1000
 const SEARCH_API_PAGE_SIZE = 20
 const SEARCH_API_MAX_PAGES = 3
 const SEARCH_UI_PAGE_SIZE = 10
-const MAX_SEARCH_UI_PAGES =
-  (SEARCH_API_PAGE_SIZE * SEARCH_API_MAX_PAGES) / SEARCH_UI_PAGE_SIZE
+const MAX_SEARCH_UI_PAGES = (SEARCH_API_PAGE_SIZE * SEARCH_API_MAX_PAGES) / SEARCH_UI_PAGE_SIZE
 const SEARCH_SUGGESTION_LIMIT = 8
 let activeSearchRequestToken = 0
-let historyPositionFrame = null
-let historyPositionListenersBound = false
 let outsideClickListenerBound = false
 let syncTimer = null
 let autoSyncTimer = null
@@ -626,10 +400,7 @@ const hasHandledLoginPrompt = ref(readLoginPromptHandled())
 
 const getNetworkConnection = () =>
   typeof navigator !== 'undefined'
-    ? navigator.connection ||
-      navigator.mozConnection ||
-      navigator.webkitConnection ||
-      null
+    ? navigator.connection || navigator.mozConnection || navigator.webkitConnection || null
     : null
 
 const isConstrainedNetwork = () => {
@@ -646,9 +417,7 @@ const isConstrainedNetwork = () => {
 }
 
 const getMobileAutoSyncDelay = () =>
-  isConstrainedNetwork()
-    ? CONSTRAINED_NETWORK_AUTO_SYNC_DELAY_MS
-    : MOBILE_AUTO_SYNC_DELAY_MS
+  isConstrainedNetwork() ? CONSTRAINED_NETWORK_AUTO_SYNC_DELAY_MS : MOBILE_AUTO_SYNC_DELAY_MS
 let loadedSearchApiPages = new Set()
 let searchHasMoreApiPages = false
 
@@ -657,9 +426,7 @@ const accountUserId = computed(
 )
 
 const accountUserIdLabel = computed(() =>
-  accountUserId.value == null || accountUserId.value === ''
-    ? '未识别'
-    : String(accountUserId.value)
+  accountUserId.value == null || accountUserId.value === '' ? '未识别' : String(accountUserId.value)
 )
 
 const accountSyncScopeLabel = computed(() =>
@@ -690,9 +457,7 @@ const formatTimestampLabel = (value) => {
 const syncStateLabel = computed(() => {
   const state = getSyncState()
   return {
-    playHistory: Array.isArray(state.playHistory)
-      ? state.playHistory.length
-      : 0,
+    playHistory: Array.isArray(state.playHistory) ? state.playHistory.length : 0,
     playlists: Array.isArray(state.playlists) ? state.playlists.length : 0,
     favorites: Array.isArray(state.favorites) ? state.favorites.length : 0,
     downloads: Array.isArray(state.downloads) ? state.downloads.length : 0,
@@ -759,11 +524,7 @@ const refreshAccountPanelState = () => {
 
 const persistLastSyncAt = (value = Date.now()) => {
   lastSyncAt.value = value
-  writeAccountTextStorage(
-    LAST_SYNC_AT_STORAGE_KEY,
-    String(value),
-    accountUserId.value
-  )
+  writeAccountTextStorage(LAST_SYNC_AT_STORAGE_KEY, String(value), accountUserId.value)
 }
 
 const tracks = computed(() => {
@@ -772,8 +533,7 @@ const tracks = computed(() => {
   return allTracks.value.slice(start, end)
 })
 
-const normalizeSuggestionText = (value) =>
-  value == null ? '' : String(value).trim()
+const normalizeSuggestionText = (value) => (value == null ? '' : String(value).trim())
 
 const addSearchSuggestion = (suggestions, seenTexts, text, meta = {}) => {
   const normalizedText = normalizeSuggestionText(text)
@@ -919,19 +679,10 @@ const handleHistoryClick = (historyKeyword) => {
   handleSearch()
 }
 
-const clearSearchHistory = () => {
-  showClearHistoryConfirm.value = true
-}
-
-const cancelClearHistory = () => {
-  showClearHistoryConfirm.value = false
-}
-
 const confirmClearHistory = () => {
   removeAccountStorage(SEARCH_HISTORY_STORAGE_KEY)
   searchHistory.value = []
   showSearchHistory.value = false
-  showClearHistoryConfirm.value = false
 }
 
 const deleteHistoryItem = (index) => {
@@ -948,90 +699,40 @@ const handleInputFocus = () => {
 
   if (visibleSearchSuggestions.value.length > 0) {
     showSearchHistory.value = true
-    scheduleHistoryPositionUpdate()
   }
 }
 
 const handleSearchInput = () => {
   ensureSearchHistoryLoaded()
   showSearchHistory.value = visibleSearchSuggestions.value.length > 0
-
-  if (showSearchHistory.value) {
-    scheduleHistoryPositionUpdate()
-  }
-}
-
-const scheduleHistoryPositionUpdate = () => {
-  if (!showSearchHistory.value || typeof window === 'undefined') {
-    return
-  }
-
-  if (historyPositionFrame != null) {
-    return
-  }
-
-  historyPositionFrame = window.requestAnimationFrame(() => {
-    historyPositionFrame = null
-    updateHistoryPosition()
-  })
-}
-
-const updateHistoryPosition = () => {
-  if (searchFormRef.value) {
-    const rect = searchFormRef.value.getBoundingClientRect()
-    historyStyle.value = {
-      position: 'fixed',
-      top: `${rect.bottom + 8}px`,
-      left: `${rect.left}px`,
-      width: `${rect.width}px`,
-      zIndex: 9999,
-    }
-  }
-}
-
-const bindHistoryPositionListeners = () => {
-  if (historyPositionListenersBound || typeof window === 'undefined') {
-    return
-  }
-
-  window.addEventListener('resize', scheduleHistoryPositionUpdate)
-  window.addEventListener('scroll', scheduleHistoryPositionUpdate, true)
-  historyPositionListenersBound = true
-}
-
-const unbindHistoryPositionListeners = () => {
-  if (!historyPositionListenersBound || typeof window === 'undefined') {
-    return
-  }
-
-  window.removeEventListener('resize', scheduleHistoryPositionUpdate)
-  window.removeEventListener('scroll', scheduleHistoryPositionUpdate, true)
-  historyPositionListenersBound = false
-
-  if (historyPositionFrame != null) {
-    window.cancelAnimationFrame(historyPositionFrame)
-    historyPositionFrame = null
-  }
 }
 
 const fetchUserInfo = async (shouldSync = false) => {
   const previousUserId = getCurrentSyncUserId()
   try {
-    const response = await axios.get(`${API_BASE_URL}/bilibili/user-info`, {
-      withCredentials: true,
-    })
+    let sessionUser = null
 
-    if (response.data.success && response.data.isLoggedIn) {
-      userInfo.value = response.data.data
-      setStoredUserInfo(response.data.data)
+    try {
+      const authResponse = await http.get(`${API_BASE_URL}/auth/me`)
+      if (authResponse.data?.success && authResponse.data?.isLoggedIn) {
+        sessionUser = authResponse.data.data
+      }
+    } catch {}
+
+    if (!sessionUser) {
+      const bilibiliResponse = await http.get(`${API_BASE_URL}/bilibili/user-info`)
+      if (bilibiliResponse.data?.success && bilibiliResponse.data?.isLoggedIn) {
+        sessionUser = bilibiliResponse.data.data
+      }
+    }
+
+    if (sessionUser) {
+      userInfo.value = sessionUser
+      setStoredUserInfo(sessionUser)
       stopPendingLoginPrompt()
       showLoginPrompt.value = false
 
-      const nextUserId =
-        response.data.data.uid ||
-        response.data.data.mid ||
-        response.data.data.id ||
-        null
+      const nextUserId = sessionUser.uid || sessionUser.mid || sessionUser.id || null
 
       if (nextUserId !== previousUserId) {
         applySyncState(getSyncState(nextUserId))
@@ -1051,12 +752,16 @@ const fetchUserInfo = async (shouldSync = false) => {
       lastSyncErrorMessage.value = ''
       refreshAccountPanelState()
     }
-  } catch {
-    userInfo.value = null
-    clearStoredUserInfo()
-    applySyncState(getSyncState())
-    resetSearchHistoryState()
-    lastSyncErrorMessage.value = ''
+  } catch (error) {
+    // 网络/服务端失败时不直接登出：保留本地已存用户，只在面板上暴露错误
+    const storedUser = readStoredUserInfo()
+    if (!storedUser) {
+      userInfo.value = null
+      clearStoredUserInfo()
+      applySyncState(getSyncState())
+      resetSearchHistoryState()
+    }
+    lastSyncErrorMessage.value = getErrorMessage(error, '获取账号信息失败')
     refreshAccountPanelState()
   }
 }
@@ -1081,9 +786,7 @@ const syncDataFromCloud = async (options = {}) => {
     const localState = getSyncState()
     const response = await userDataApi.getData()
     const remoteState =
-      response.success && response.data
-        ? normalizeSyncStateData(response.data)
-        : {}
+      response.success && response.data ? normalizeSyncStateData(response.data) : {}
     const mergedState = mergeSyncState(localState, remoteState)
     const localComparable = serializeSyncState(localState)
     const remoteComparable = serializeSyncState(remoteState)
@@ -1198,11 +901,7 @@ const performSafeSync = async ({ showError = false, force = false } = {}) => {
   return syncDataFromCloud({ showError })
 }
 
-const scheduleCloudSync = ({
-  delay = 0,
-  showError = false,
-  force = false,
-} = {}) => {
+const scheduleCloudSync = ({ delay = 0, showError = false, force = false } = {}) => {
   if (!userInfo.value) {
     return
   }
@@ -1267,30 +966,6 @@ const stopAutoSync = () => {
   stopPendingAutoSync()
 }
 
-const syncDataToCloud = async () => {
-  try {
-    if (!readStoredUserInfo()) {
-      return
-    }
-
-    isSyncing.value = true
-    const localState = getSyncState()
-    const response = await userDataApi.saveAllData(localState, {
-      mergeWithCloud: true,
-    })
-
-    if (response?.success && response.data) {
-      applySyncState(mergeSyncState(localState, response.data))
-      persistLastSyncAt(Date.now())
-      lastSyncErrorMessage.value = ''
-    }
-  } catch (error) {
-    lastSyncErrorMessage.value = error?.message || '同步请求失败'
-  } finally {
-    isSyncing.value = false
-  }
-}
-
 const toggleUserMenu = () => {
   showUserMenu.value = !showUserMenu.value
 
@@ -1323,9 +998,7 @@ const clearBrowserCaches = async () => {
 
   if ('serviceWorker' in navigator) {
     const registrations = await navigator.serviceWorker.getRegistrations()
-    await Promise.all(
-      registrations.map((registration) => registration.update().catch(() => {}))
-    )
+    await Promise.all(registrations.map((registration) => registration.update().catch(() => {})))
   }
 }
 
@@ -1384,34 +1057,31 @@ const cancelLogoutConfirm = () => {
 }
 
 const confirmLogout = async () => {
+  showLogoutConfirm.value = false
   try {
-    showLogoutConfirm.value = false
-    await axios.post(`${API_BASE_URL}/bilibili/logout`, null, {
-      withCredentials: true,
-    })
-    userInfo.value = null
-    showUserMenu.value = false
-    clearStoredUserInfo()
-
-    stopAutoSync()
-
-    applySyncState(getSyncState())
-    resetSearchHistoryState()
-    lastSyncErrorMessage.value = ''
-    refreshAccountPanelState()
+    await http.post(`${API_BASE_URL}/auth/logout`, null)
   } catch {}
+  try {
+    await http.post(`${API_BASE_URL}/bilibili/logout`, null)
+  } catch (error) {
+    toastInfo(getErrorMessage(error, '退出登录请求失败'))
+  }
+
+  userInfo.value = null
+  showUserMenu.value = false
+  clearStoredUserInfo()
+
+  stopAutoSync()
+
+  applySyncState(getSyncState())
+  resetSearchHistoryState()
+  lastSyncErrorMessage.value = ''
+  refreshAccountPanelState()
 }
 
 const handleClickOutside = (e) => {
   if (!e.target.closest('.user-section')) {
     showUserMenu.value = false
-  }
-  if (
-    searchHistoryRef.value &&
-    !searchFormRef.value?.contains(e.target) &&
-    !searchHistoryRef.value.contains(e.target)
-  ) {
-    showSearchHistory.value = false
   }
 }
 
@@ -1422,10 +1092,7 @@ watch(keyword, () => {
 
   if (visibleSearchSuggestions.value.length === 0) {
     showSearchHistory.value = false
-    return
   }
-
-  scheduleHistoryPositionUpdate()
 })
 
 const bindOutsideClickListener = () => {
@@ -1446,11 +1113,7 @@ const unbindOutsideClickListener = () => {
   outsideClickListenerBound = false
 }
 
-const updateSearchResults = (
-  requestToken,
-  nextResults,
-  { replace = false } = {}
-) => {
+const updateSearchResults = (requestToken, nextResults, { replace = false } = {}) => {
   if (requestToken !== activeSearchRequestToken) {
     return false
   }
@@ -1474,23 +1137,16 @@ const resetSearchPaginationState = () => {
 }
 
 const syncSearchPaginationState = () => {
-  const loadedPages = Math.max(
-    Math.ceil(allTracks.value.length / SEARCH_UI_PAGE_SIZE),
-    1
-  )
+  const loadedPages = Math.max(Math.ceil(allTracks.value.length / SEARCH_UI_PAGE_SIZE), 1)
 
   totalPages.value = searchHasMoreApiPages
-    ? Math.min(
-        Math.max(loadedPages + 1, currentPage.value),
-        MAX_SEARCH_UI_PAGES
-      )
+    ? Math.min(Math.max(loadedPages + 1, currentPage.value), MAX_SEARCH_UI_PAGES)
     : Math.max(loadedPages, currentPage.value, 1)
 }
 
 const markSearchApiPageLoaded = (page, resultCount) => {
   loadedSearchApiPages.add(page)
-  searchHasMoreApiPages =
-    page < SEARCH_API_MAX_PAGES && resultCount === SEARCH_API_PAGE_SIZE
+  searchHasMoreApiPages = page < SEARCH_API_MAX_PAGES && resultCount === SEARCH_API_PAGE_SIZE
   syncSearchPaginationState()
 }
 
@@ -1509,12 +1165,20 @@ const loadSearchResultsPage = async ({ query, requestToken, page }) => {
     return searchHasMoreApiPages
   }
 
-  const results = await bilibiliApi.searchAudio(
-    query,
-    page,
-    SEARCH_API_PAGE_SIZE
-  )
+  let results
+  try {
+    results = await bilibiliApi.searchAudio(query, page, SEARCH_API_PAGE_SIZE)
+  } catch (error) {
+    if (requestToken === activeSearchRequestToken) {
+      searchError.value = getErrorMessage(error, '搜索失败，请稍后重试')
+      toastInfo(searchError.value)
+    }
+    return false
+  }
   const normalizedResults = Array.isArray(results) ? results : []
+  if (requestToken === activeSearchRequestToken) {
+    searchError.value = ''
+  }
 
   if (
     !updateSearchResults(requestToken, normalizedResults, {
@@ -1528,10 +1192,7 @@ const loadSearchResultsPage = async ({ query, requestToken, page }) => {
   return searchHasMoreApiPages
 }
 
-const ensureSearchPageLoaded = async (
-  page,
-  requestToken = activeSearchRequestToken
-) => {
+const ensureSearchPageLoaded = async (page, requestToken = activeSearchRequestToken) => {
   const normalizedKeyword = audioStore.searchKeyword || keyword.value.trim()
 
   if (!normalizedKeyword) {
@@ -1569,10 +1230,7 @@ const goToSearchPage = async (page) => {
   const requestToken = activeSearchRequestToken
   const requiredTrackCount = safeTargetPage * SEARCH_UI_PAGE_SIZE
 
-  if (
-    requiredTrackCount > allTracks.value.length &&
-    safeTargetPage <= MAX_SEARCH_UI_PAGES
-  ) {
+  if (requiredTrackCount > allTracks.value.length && safeTargetPage <= MAX_SEARCH_UI_PAGES) {
     loading.value = true
 
     try {
@@ -1591,18 +1249,6 @@ const goToSearchPage = async (page) => {
   currentPage.value = Math.min(safeTargetPage, totalPages.value)
 }
 
-watch(showSearchHistory, (visible) => {
-  if (visible) {
-    bindHistoryPositionListeners()
-    nextTick(() => {
-      scheduleHistoryPositionUpdate()
-    })
-    return
-  }
-
-  unbindHistoryPositionListeners()
-})
-
 watch(
   () => showUserMenu.value || showSearchHistory.value,
   (shouldListen) => {
@@ -1615,33 +1261,10 @@ watch(
   }
 )
 
-const consumeKaraokeBlockedNotice = () => {
-  if (route.query.karaokeBlocked !== 'mobile') {
-    return
-  }
-
-  toastInfo('手机端暂不开放 K 歌，请在桌面端使用')
-
-  const nextQuery = { ...route.query }
-  delete nextQuery.karaokeBlocked
-  void router.replace({
-    name: 'Home',
-    query: nextQuery,
-    hash: route.hash,
-  })
-}
-
-watch(
-  () => route.query.karaokeBlocked,
-  (value) => {
-    if (value === 'mobile') {
-      consumeKaraokeBlockedNotice()
-    }
-  },
-  { immediate: true }
-)
-
 onMounted(async () => {
+  if (route.query.tab === 'queue') {
+    openQueuePanel()
+  }
   // 先从 localStorage 加载本地数据
 
   loadPlaylists()
@@ -1657,13 +1280,14 @@ onMounted(async () => {
 
   document.addEventListener('visibilitychange', handleVisibilityChange)
   window.addEventListener('online', handleOnline)
+  window.addEventListener('keydown', handleNavSheetKeydown)
 })
 
 onUnmounted(() => {
   unbindOutsideClickListener()
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   window.removeEventListener('online', handleOnline)
-  unbindHistoryPositionListeners()
+  window.removeEventListener('keydown', handleNavSheetKeydown)
   stopPendingLoginPrompt()
   stopAutoSync()
 })
@@ -1690,6 +1314,7 @@ const handleSearch = async () => {
 
   loading.value = true
   searched.value = true
+  searchError.value = ''
   currentPage.value = 1
   audioStore.searchKeyword = normalizedKeyword
   showSearchHistory.value = false
@@ -1704,7 +1329,10 @@ const handleSearch = async () => {
       requestToken,
       page: 1,
     })
-  } catch {
+  } catch (error) {
+    if (requestToken === activeSearchRequestToken && !searchError.value) {
+      searchError.value = getErrorMessage(error, '搜索失败，请稍后重试')
+    }
   } finally {
     if (requestToken === activeSearchRequestToken) {
       loading.value = false
@@ -1762,7 +1390,7 @@ const handlePageClick = async (page) => {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--overlay-backdrop);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
@@ -1771,16 +1399,14 @@ const handlePageClick = async (page) => {
 }
 
 .login-prompt-modal {
-  background: linear-gradient(
-    135deg,
-    rgba(30, 41, 59, 0.98),
-    rgba(15, 23, 42, 0.98)
-  );
+  background: var(--panel-bg-strong);
   border-radius: 20px;
   padding: 32px;
   max-width: 420px;
   width: 90%;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(14, 165, 233, 0.3);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.5),
+    0 0 40px rgba(14, 165, 233, 0.3);
   border: 1px solid rgba(14, 165, 233, 0.3);
 }
 
@@ -1842,13 +1468,13 @@ const handlePageClick = async (page) => {
 }
 
 .prompt-btn.secondary {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
   color: var(--text-secondary);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--surface-3);
 }
 
 .prompt-btn.secondary:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-3);
   color: var(--text-primary);
 }
 
@@ -1865,12 +1491,7 @@ const handlePageClick = async (page) => {
 .home-container {
   min-height: var(--app-viewport-height);
   height: var(--app-viewport-height);
-  background: linear-gradient(
-    135deg,
-    var(--dark) 0%,
-    #0a0e27 50%,
-    var(--dark) 100%
-  );
+  background: linear-gradient(135deg, var(--dark) 0%, #0a0e27 50%, var(--dark) 100%);
   padding: calc(24px + var(--safe-area-top)) calc(20px + var(--safe-area-right))
     calc(var(--player-bar-reserved-height) + 20px + var(--safe-area-bottom))
     calc(20px + var(--safe-area-left));
@@ -1896,716 +1517,31 @@ const handlePageClick = async (page) => {
   position: absolute;
   border-radius: 50%;
   filter: blur(80px);
-  animation: pulse 8s ease-in-out infinite;
+  opacity: 0.6;
 }
 
 .orb-1 {
   width: 600px;
   height: 600px;
-  background: radial-gradient(
-    circle,
-    rgba(14, 165, 233, 0.3) 0%,
-    transparent 70%
-  );
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.3) 0%, transparent 70%);
   top: -200px;
   left: -200px;
-  animation-delay: 0s;
 }
 
 .orb-2 {
   width: 500px;
   height: 500px;
-  background: radial-gradient(
-    circle,
-    rgba(139, 92, 246, 0.3) 0%,
-    transparent 70%
-  );
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.3) 0%, transparent 70%);
   top: 50%;
   right: -150px;
-  animation-delay: 2s;
 }
 
 .orb-3 {
   width: 400px;
   height: 400px;
-  background: radial-gradient(
-    circle,
-    rgba(236, 72, 153, 0.2) 0%,
-    transparent 70%
-  );
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.2) 0%, transparent 70%);
   bottom: -100px;
   left: 30%;
-  animation-delay: 4s;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    transform: scale(1) translate(0, 0);
-    opacity: 0.5;
-  }
-  50% {
-    transform: scale(1.2) translate(30px, -30px);
-    opacity: 0.8;
-  }
-}
-
-.top-nav {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-  align-items: center;
-  z-index: 20;
-}
-
-.user-section {
-  position: relative;
-}
-
-.user-info {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 500;
-  transition: all 0.3s ease;
-  cursor: pointer;
-}
-
-.user-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid var(--primary);
-  box-shadow: 0 0 12px rgba(14, 165, 233, 0.4);
-}
-
-.avatar-wrapper {
-  position: relative;
-  display: inline-block;
-}
-
-.sync-indicator {
-  position: absolute;
-  bottom: -2px;
-  right: -2px;
-  width: 16px;
-  height: 16px;
-  background: linear-gradient(135deg, var(--primary), #60a5fa);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--dark);
-  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.5);
-}
-
-.syncing-icon {
-  animation: spin 1s linear infinite;
-  color: white;
-}
-
-.user-name {
-  max-width: 100px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.user-menu {
-  position: absolute;
-  top: calc(100% + 12px);
-  right: 0;
-  width: 340px;
-  max-width: calc(100vw - 24px);
-  background: rgba(30, 41, 59, 0.95);
-  backdrop-filter: blur(20px);
-  border-radius: 16px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-  z-index: 1000;
-  animation: slideDown 0.3s ease;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.menu-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px;
-  background: linear-gradient(135deg, var(--primary), #60a5fa);
-}
-
-.menu-avatar {
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid white;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-.menu-user-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.menu-username {
-  font-size: 18px;
-  font-weight: 600;
-  color: white;
-  margin-bottom: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-level {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.vip-badge {
-  background: linear-gradient(135deg, #ffd700, #ffaa00);
-  color: #000;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 10px;
-  font-weight: 700;
-  margin-left: 6px;
-}
-
-.menu-divider {
-  height: 1px;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.menu-body {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.menu-meta-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.menu-meta-item {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.menu-meta-label {
-  display: block;
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 6px;
-}
-
-.menu-meta-value {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-sync-card {
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.menu-sync-card.is-active {
-  border-color: rgba(14, 165, 233, 0.35);
-  background: rgba(14, 165, 233, 0.08);
-}
-
-.menu-sync-card.is-success {
-  border-color: rgba(16, 185, 129, 0.35);
-  background: rgba(16, 185, 129, 0.08);
-}
-
-.menu-sync-card.is-danger {
-  border-color: rgba(239, 68, 68, 0.35);
-  background: rgba(239, 68, 68, 0.08);
-}
-
-.menu-sync-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 6px;
-}
-
-.menu-sync-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.menu-sync-time {
-  font-size: 12px;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.menu-sync-description {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text-secondary);
-}
-
-.menu-stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.menu-stat-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 8px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.menu-stat-value {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.menu-stat-label {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.menu-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 12px;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.menu-item:hover:not(:disabled) {
-  background: rgba(14, 165, 233, 0.1);
-  border-color: rgba(14, 165, 233, 0.25);
-  color: var(--primary);
-}
-
-.menu-item:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
-
-.menu-item.danger:hover {
-  background: rgba(239, 68, 68, 0.12);
-  border-color: rgba(239, 68, 68, 0.28);
-  color: #f87171;
-}
-
-.menu-note {
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--text-muted);
-  padding-top: 2px;
-}
-
-.login-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 24px;
-  background: rgba(30, 41, 59, 0.8);
-  backdrop-filter: blur(20px);
-  color: var(--text-primary);
-  border-radius: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 14px;
-  font-weight: 500;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-  cursor: pointer;
-}
-
-.login-link:hover {
-  background: linear-gradient(135deg, var(--primary), #60a5fa);
-  color: white;
-  box-shadow: 0 8px 24px rgba(14, 165, 233, 0.4);
-  border-color: transparent;
-}
-
-.hero-section {
-  position: relative;
-  z-index: 1;
-  text-align: center;
-  min-height: 10vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.hero-content {
-  max-width: 900px;
-  width: 100%;
-}
-
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 20px;
-  background: rgba(14, 165, 233, 0.1);
-  border: 1px solid rgba(14, 165, 233, 0.3);
-  border-radius: 20px;
-  color: var(--primary);
-  font-size: 14px;
-  font-weight: 500;
-  animation: fadeInDown 0.6s ease;
-}
-
-.hero-subtitle {
-  font-size: 1.3rem;
-  color: var(--text-secondary);
-  margin-bottom: 48px;
-  animation: fadeInUp 0.8s ease 0.2s both;
-  line-height: 1.6;
-}
-
-.search-container {
-  position: relative;
-  animation: fadeInUp 0.8s ease 0.4s both;
-  z-index: 2000;
-}
-
-.search-form {
-  display: flex;
-  gap: 10px;
-  max-width: 700px;
-  margin: 0 auto;
-  position: relative;
-}
-
-.search-input-wrapper {
-  flex: 1;
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.search-icon {
-  position: absolute;
-  left: 16px;
-  color: var(--primary);
-  pointer-events: none;
-  z-index: 2;
-}
-
-.search-input {
-  width: 100%;
-  padding: 14px 16px 14px 48px;
-  border: 2px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
-  background: rgba(30, 41, 59, 0.6);
-  backdrop-filter: blur(20px);
-  color: var(--text-primary);
-  font-size: 16px;
-  outline: none;
-  transition: all 0.3s ease;
-  position: relative;
-  z-index: 1;
-}
-
-.search-input::placeholder {
-  color: var(--text-secondary);
-}
-
-.search-input:focus {
-  border-color: var(--primary);
-  background: rgba(30, 41, 59, 0.8);
-  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.1),
-    0 8px 32px rgba(14, 165, 233, 0.3);
-}
-
-.search-glow {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 100%;
-  height: 100%;
-  border-radius: 32px;
-  background: radial-gradient(
-    circle,
-    rgba(14, 165, 233, 0.2) 0%,
-    transparent 70%
-  );
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-}
-
-.search-input:focus ~ .search-glow {
-  opacity: 1;
-}
-
-.search-button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
-  border: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--primary), #60a5fa);
-  color: white;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.4);
-  position: relative;
-  overflow: hidden;
-}
-
-.search-button::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.3),
-    transparent
-  );
-  transition: left 0.5s ease;
-}
-
-.search-button:hover::before {
-  left: 100%;
-}
-
-.search-button:hover {
-  box-shadow: 0 12px 32px rgba(14, 165, 233, 0.6);
-}
-
-.search-button:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.spinning {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.search-input:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.search-history {
-  background: rgb(30 41 59 / 66%);
-  backdrop-filter: blur(20px);
-  border: 2px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
-  padding: 10px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-  z-index: 9999;
-  animation: fadeInDown 0.3s ease;
-  max-height: 400px;
-  overflow: hidden;
-  overscroll-behavior: contain;
-  overscroll-behavior-y: contain;
-}
-
-@keyframes fadeInDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.history-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.history-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.clear-history-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  color: var(--text-muted);
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.clear-history-btn:hover {
-  color: #ef4444;
-}
-
-.history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 300px;
-  overflow-y: auto;
-  cursor: grab;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
-  overscroll-behavior-y: contain;
-  touch-action: pan-y;
-}
-
-.history-list::-webkit-scrollbar {
-  display: none;
-}
-
-.history-list {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.history-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-radius: 8px;
-  transition: all 0.2s ease;
-  color: var(--text-secondary);
-}
-
-.history-item-content {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  cursor: pointer;
-  min-width: 0;
-}
-
-.history-item:hover .history-item-content {
-  color: var(--primary);
-}
-
-.history-text {
-  flex: 1;
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.history-label {
-  flex-shrink: 0;
-  max-width: 72px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: rgba(14, 165, 233, 0.12);
-  color: rgba(186, 230, 253, 0.9);
-  font-size: 11px;
-}
-
-.delete-history-item {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  color: var(--text-muted);
-  cursor: pointer;
-  opacity: 1;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-}
-
-.delete-history-item:hover {
-  background: rgba(239, 68, 68, 0.2);
-  color: #ef4444;
 }
 
 .results-container {
@@ -2630,18 +1566,21 @@ const handlePageClick = async (page) => {
 .tabs {
   display: flex;
   gap: 8px;
-  background: rgba(30, 41, 59, 0.4);
+  background: var(--panel-bg-soft);
   backdrop-filter: blur(20px);
   padding: 6px;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--surface-2);
 }
 
 .tab {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 10px 22px;
+  padding: 10px 12px;
   background: transparent;
   border: none;
   border-radius: 12px;
@@ -2649,19 +1588,258 @@ const handlePageClick = async (page) => {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
   position: relative;
+  white-space: nowrap;
 }
 
 .tab:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface-2);
 }
 
 .tab.active {
   background: linear-gradient(135deg, var(--primary), #60a5fa);
   color: white;
   box-shadow: 0 4px 16px rgba(14, 165, 233, 0.4);
+}
+
+.tabs-mobile-trigger {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border-default);
+  background: var(--panel-bg-soft);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.tabs-mobile-trigger:active {
+  transform: scale(0.99);
+}
+
+.tabs-mobile-trigger-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--primary), #60a5fa);
+  color: var(--text-on-accent);
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+}
+
+.tabs-mobile-trigger-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tabs-mobile-trigger-caption {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.2px;
+}
+
+.tabs-mobile-trigger-label {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tabs-mobile-trigger-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: 5px 8px 5px 10px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tabs-mobile-trigger-chevron {
+  color: currentColor;
+}
+
+.nav-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--overlay-backdrop);
+  backdrop-filter: blur(6px);
+}
+
+.nav-sheet {
+  width: 100%;
+  max-width: 520px;
+  padding: 10px 16px calc(16px + var(--safe-area-bottom));
+  border-radius: 22px 22px 0 0;
+  border-top: 1px solid var(--border-default);
+  background: var(--panel-bg-strong);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
+  color: var(--text-primary);
+}
+
+.nav-sheet-handle {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 2px;
+  background: var(--surface-hover);
+}
+
+.nav-sheet-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 6px 12px;
+}
+
+.nav-sheet-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.nav-sheet-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.nav-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nav-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.15s ease;
+}
+
+.nav-sheet-item:active {
+  transform: scale(0.985);
+}
+
+.nav-sheet-item:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.nav-sheet-item.active {
+  border-color: var(--primary);
+  background: rgba(14, 165, 233, 0.12);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.nav-sheet-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}
+
+.nav-sheet-item.active .nav-sheet-item-icon {
+  background: rgba(14, 165, 233, 0.16);
+  color: var(--primary);
+}
+
+.nav-sheet-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nav-sheet-item-label {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.nav-sheet-item-desc {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.nav-sheet-item.active .nav-sheet-item-desc {
+  color: var(--primary);
+  opacity: 0.78;
+}
+
+.nav-sheet-check {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--primary-light, var(--primary));
+}
+
+.nav-sheet-enter-active,
+.nav-sheet-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.nav-sheet-enter-active .nav-sheet,
+.nav-sheet-leave-active .nav-sheet {
+  transition: transform 0.22s ease;
+}
+
+.nav-sheet-enter-from,
+.nav-sheet-leave-to {
+  opacity: 0;
+}
+
+.nav-sheet-enter-from .nav-sheet,
+.nav-sheet-leave-to .nav-sheet {
+  transform: translateY(100%);
 }
 
 .tab-content {
@@ -2671,231 +1849,6 @@ const handlePageClick = async (page) => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-}
-
-.search-results-shell {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.tracks-container {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  cursor: grab;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
-}
-
-.tracks-container::-webkit-scrollbar {
-  display: none;
-}
-
-.tracks-container {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.list-header {
-  display: flex;
-  align-items: center;
-  margin-bottom: 6px;
-}
-
-.header-song {
-  flex: 2;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.header-artist {
-  flex: 1;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.header-actions {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  width: 100px;
-  text-align: center;
-}
-
-.pagination-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 32px;
-  gap: 16px;
-}
-
-.pagination-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 24px;
-  background: rgba(30, 41, 59, 0.6);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  white-space: nowrap;
-}
-
-.pagination-btn:hover:not(:disabled) {
-  background: var(--primary);
-  border-color: transparent;
-  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.4);
-}
-
-.pagination-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.page-numbers {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.page-number {
-  min-width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(30, 41, 59, 0.6);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  color: var(--text-secondary);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-/* 移动端适配 */
-@media (max-width: 768px) {
-  .pagination-container {
-    margin-top: 20px;
-    gap: 10px;
-  }
-
-  .pagination-btn {
-    padding: 4px 8px;
-    font-size: 12px;
-    border-radius: 12px;
-  }
-
-  .pagination-btn .icon {
-    width: 14px !important;
-    height: 14px !important;
-  }
-
-  .page-numbers {
-    gap: 6px;
-  }
-
-  .page-number {
-    min-width: 32px;
-    height: 32px;
-    font-size: 12px;
-    border-radius: 8px;
-  }
-
-  .page-number.active {
-    min-width: 32px;
-    height: 32px;
-  }
-}
-
-/* 小屏手机适配 */
-@media (max-width: 480px) {
-  .pagination-container {
-    margin-top: 10px;
-    gap: 3px;
-  }
-
-  .pagination-btn {
-    font-size: 11px;
-  }
-
-  .page-numbers {
-    gap: 4px;
-  }
-
-  .page-number {
-    min-width: 28px;
-    height: 28px;
-    font-size: 11px;
-  }
-
-  .page-number.active {
-    min-width: 28px;
-    height: 28px;
-  }
-}
-
-.page-number:hover:not(.active) {
-  background: rgba(14, 165, 233, 0.2);
-  border-color: rgba(14, 165, 233, 0.3);
-  color: var(--primary);
-}
-
-.page-number.active {
-  background: linear-gradient(135deg, var(--primary), #60a5fa);
-  border-color: transparent;
-  color: white;
-  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.4);
-}
-
-.page-dots {
-  color: var(--text-muted);
-  font-size: 14px;
-  padding: 0 4px;
-}
-
-.empty-container {
-  text-align: center;
-  padding: 80px 20px;
-}
-
-.empty-icon {
-  width: 120px;
-  height: 120px;
-  margin: 0 auto 24px;
-  border-radius: 50%;
-  background: rgba(30, 41, 59, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-secondary);
-}
-
-.empty-container p {
-  color: var(--text-secondary);
-  font-size: 16px;
 }
 
 .confirm-modal-overlay {
@@ -2913,8 +1866,8 @@ const handlePageClick = async (page) => {
 .confirm-modal {
   width: 100%;
   max-width: 420px;
-  background: rgba(15, 23, 42, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--panel-bg);
+  border: 1px solid var(--surface-3);
   border-radius: 18px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   padding: 24px;
@@ -2944,8 +1897,8 @@ const handlePageClick = async (page) => {
   min-width: 96px;
   padding: 10px 16px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--surface-3);
+  background: var(--surface-1);
   color: var(--text-primary);
   font-size: 14px;
   font-weight: 600;
@@ -2954,7 +1907,7 @@ const handlePageClick = async (page) => {
 }
 
 .confirm-btn.cancel:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-3);
 }
 
 .confirm-btn.confirm {
@@ -2967,54 +1920,12 @@ const handlePageClick = async (page) => {
   box-shadow: 0 10px 24px rgba(14, 165, 233, 0.35);
 }
 
-.loading {
-  text-align: center;
-  padding: 80px 20px;
-}
-
-.results-loading-spinner {
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 24px;
-  border: 4px solid rgba(14, 165, 233, 0.2);
-  border-top-color: var(--primary);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-.loading p {
-  color: var(--text-secondary);
-  font-size: 16px;
-}
-
 @keyframes fadeIn {
   from {
     opacity: 0;
   }
   to {
     opacity: 1;
-  }
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeInDown {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -3035,8 +1946,7 @@ const handlePageClick = async (page) => {
 
 @media (max-width: 768px) {
   .home-container {
-    padding: calc(14px + var(--safe-area-top))
-      calc(14px + var(--safe-area-right))
+    padding: calc(14px + var(--safe-area-top)) calc(14px + var(--safe-area-right))
       calc(var(--player-bar-reserved-height) + 14px + var(--safe-area-bottom))
       calc(14px + var(--safe-area-left));
   }
@@ -3046,198 +1956,29 @@ const handlePageClick = async (page) => {
   }
 
   .orb {
-    animation: none;
     filter: blur(56px);
   }
 
-  .hero-title {
-    font-size: 2.5rem;
-  }
-
-  .hero-subtitle {
-    font-size: 1rem;
-  }
-
-  .search-input {
-    padding: 12px 14px 12px 44px;
-    font-size: 16px;
-  }
-
   .tabs {
-    flex-wrap: wrap;
+    display: none;
+  }
+
+  .tabs-mobile-trigger {
+    display: flex;
   }
 
   .tabs-container {
-    margin-bottom: 16px;
+    margin-bottom: 12px;
+  }
+
+  .nav-sheet-overlay {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .results-container {
     scroll-margin-top: calc(88px + var(--safe-area-top));
   }
-  .user-info {
-    gap: 8px;
-    min-width: 0;
-    max-width: 100%;
-    padding: 4px 8px 4px 4px;
-    border-radius: 16px;
-    backdrop-filter: none;
-  }
-
-  .user-avatar {
-    width: 32px;
-    height: 32px;
-  }
-
-  .user-name {
-    max-width: 72px;
-    font-size: 13px;
-  }
-
-  .login-link {
-    min-height: 36px;
-    padding: 0 12px;
-    border-radius: 14px;
-    font-size: 13px;
-    justify-content: center;
-    backdrop-filter: none;
-  }
-
-  .user-menu {
-    position: fixed;
-    top: max(calc(var(--safe-area-top) + 20px), calc(29% - 213px));
-    left: 50%;
-    right: auto;
-    width: min(320px, calc(100vw - 24px));
-    max-height: calc(
-      var(--app-viewport-height) - 40px - var(--safe-area-top) -
-        var(--safe-area-bottom)
-    );
-    transform: translateX(-50%);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    backdrop-filter: blur(12px);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.38);
-    animation: mobileUserMenuIn 0.2s ease;
-  }
-
-  .menu-meta-grid,
-  .menu-stat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .menu-header {
-    flex-direction: row;
-    justify-content: flex-start;
-    text-align: left;
-    padding: 12px 14px;
-    gap: 8px;
-  }
-
-  .menu-body {
-    padding: 12px;
-    gap: 10px;
-  }
-
-  .menu-avatar {
-    width: 44px;
-    height: 44px;
-  }
-
-  .menu-user-info {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    min-width: 0;
-  }
-
-  .menu-username {
-    font-size: 15px;
-    margin-bottom: 4px;
-  }
-
-  .menu-level {
-    justify-content: flex-start;
-    font-size: 11px;
-  }
-
-  .menu-meta-item {
-    padding: 8px 10px;
-  }
-
-  .menu-meta-label {
-    font-size: 11px;
-    margin-bottom: 4px;
-  }
-
-  .menu-meta-value {
-    font-size: 12px;
-  }
-
-  .menu-sync-card {
-    padding: 10px 12px;
-  }
-
-  .menu-sync-row {
-    margin-bottom: 4px;
-  }
-
-  .menu-sync-title {
-    font-size: 13px;
-  }
-
-  .menu-sync-time,
-  .menu-sync-description {
-    font-size: 12px;
-  }
-
-  .menu-stat-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .menu-stat-item {
-    gap: 3px;
-    padding: 8px 4px;
-    border-radius: 10px;
-  }
-
-  .menu-stat-value {
-    font-size: 14px;
-    line-height: 1;
-  }
-
-  .menu-stat-label {
-    font-size: 10px;
-  }
-
-  .menu-item {
-    padding: 10px 12px;
-    font-size: 13px;
-  }
-
-  .menu-note {
-    font-size: 11px;
-  }
-
-  .search-input,
-  .search-history,
-  .tabs,
-  .pagination-btn,
-  .page-number {
-    backdrop-filter: blur(10px);
-    justify-content: center;
-  }
-
-  .search-input:focus {
-    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1),
-      0 6px 18px rgba(14, 165, 233, 0.2);
-  }
-
-  .search-glow,
-  .search-button::before {
-    display: none;
-  }
-
   .confirm-modal-overlay {
     backdrop-filter: blur(4px);
   }
@@ -3245,136 +1986,46 @@ const handlePageClick = async (page) => {
 
 @media (max-width: 480px) {
   .home-container {
-    padding: calc(10px + var(--safe-area-top))
-      calc(10px + var(--safe-area-right))
+    padding: calc(10px + var(--safe-area-top)) calc(10px + var(--safe-area-right))
       calc(var(--player-bar-reserved-height) + 10px + var(--safe-area-bottom))
       calc(10px + var(--safe-area-left));
-  }
-
-  .hero-section {
-    margin: 10px 0 14px;
-  }
-
-  .search-form {
-    gap: 6px;
-  }
-
-  .search-input {
-    padding: 10px 12px 10px 38px;
-  }
-
-  .search-icon {
-    left: 12px;
-    width: 20px;
-    height: 20px;
-  }
-
-  .search-button {
-    padding: 10px 12px;
-    gap: 4px;
-    border-radius: 12px;
-  }
-
-  .search-button span {
-    font-size: 12px;
   }
 
   .tabs-container {
     margin-bottom: 10px;
   }
 
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    padding: 5px;
-    border-radius: 14px;
+  .nav-sheet {
+    padding: 10px 12px calc(14px + var(--safe-area-bottom));
   }
 
-  .tab {
-    justify-content: center;
-    padding: 7px 4px;
-    border-radius: 10px;
-    font-size: 13px;
-    line-height: 1;
+  .nav-sheet-item {
+    min-height: 52px;
+    padding: 9px 10px;
+    gap: 10px;
+    font-size: 14px;
   }
 
-  .tab .iconify {
-    width: 15px;
-    height: 15px;
+  .nav-sheet-item-icon {
+    width: 32px;
+    height: 32px;
   }
 
-  .tab span {
-    white-space: nowrap;
+  .nav-sheet-item-label {
+    font-size: 14px;
+  }
+
+  .tabs-mobile-trigger {
+    padding: 9px 10px;
+    gap: 10px;
+  }
+
+  .tabs-mobile-trigger-label {
+    font-size: 14px;
   }
 
   .results-container {
     scroll-margin-top: calc(70px + var(--safe-area-top));
-  }
-
-  .user-info {
-    padding-right: 6px;
-  }
-
-  .user-name {
-    max-width: 56px;
-  }
-
-  .user-chevron {
-    display: none;
-  }
-
-  .login-link {
-    min-height: 34px;
-    padding: 0 10px;
-    gap: 6px;
-  }
-
-  .user-menu {
-    width: min(300px, calc(100vw - 20px));
-  }
-
-  .menu-stat-grid {
-    gap: 4px;
-  }
-
-  .menu-stat-item {
-    padding: 7px 2px;
-  }
-
-  .menu-stat-value {
-    font-size: 13px;
-  }
-
-  .menu-stat-label {
-    font-size: 9px;
-  }
-}
-
-@media (max-width: 375px) {
-  .tabs {
-    gap: 4px;
-    padding: 4px;
-  }
-
-  .tab .iconify {
-    width: 14px;
-    height: 14px;
-  }
-
-  .history-label {
-    display: none;
-  }
-}
-
-@keyframes mobileUserMenuIn {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1);
   }
 }
 </style>

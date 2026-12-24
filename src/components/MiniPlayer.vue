@@ -1,49 +1,54 @@
 <template>
-  <div class="mini-player"
-       :class="{ 'show': showMiniPlayer }"
-       :style="{ left: position.x + 'px', top: position.y + 'px' }"
-       ref="miniPlayerRef">
+  <div
+    class="mini-player"
+    :class="{ show: showMiniPlayer }"
+    :style="{ left: position.x + 'px', top: position.y + 'px' }"
+    ref="miniPlayerRef"
+  >
     <div class="mini-content">
-      <div class="mini-header"
-           @mousedown="startDrag">
+      <div class="mini-header" @mousedown="startDrag">
         <h3>迷你播放器</h3>
-        <button class="close-btn"
-                @click="$emit('close')"
-                title="关闭">
-          <Icon icon="mdi:close"
-                width="18"
-                height="18" />
+        <button class="close-btn" @click="$emit('close')" title="关闭" aria-label="关闭">
+          <Icon icon="mdi:close" width="18" height="18" />
         </button>
       </div>
 
       <div class="mini-body">
         <div class="mini-cover-container">
-          <div class="mini-cover"
-               :class="{ 'spinning': isPlaying }">
-            <img v-if="currentTrack?.cover"
-                 :src="getProxyUrl(currentTrack?.cover)"
-                 alt="封面"
-                 referrerPolicy="no-referrer" />
-            <div v-else
-                 class="default-cover">
-              <Icon icon="mdi:music-note"
-                    width="40"
-                    height="40" />
+          <div class="mini-cover" :class="{ spinning: isPlaying }">
+            <img
+              v-if="currentTrack?.cover"
+              :src="getProxyUrl(currentTrack?.cover)"
+              alt="封面"
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              decoding="async"
+            />
+            <div v-else class="default-cover">
+              <Icon icon="mdi:music-note" width="40" height="40" />
             </div>
           </div>
         </div>
 
         <div class="mini-info">
-          <HighlightedText class="mini-title"
-                           :text="currentTrack?.title || '未播放'" />
+          <HighlightedText class="mini-title" :text="currentTrack?.title || '未播放'" />
           <div class="mini-artist">{{ currentTrack?.artist || '未知艺术家' }}</div>
         </div>
 
         <div class="mini-progress">
-          <div class="progress-bar"
-               @mousedown="handleProgressMouseDown">
-            <div class="progress"
-                 :style="{ width: progressPercent + '%' }"></div>
+          <div
+            ref="progressBarRef"
+            class="progress-bar"
+            role="slider"
+            aria-label="播放进度"
+            :aria-valuemin="0"
+            :aria-valuemax="Math.round(duration || 0)"
+            :aria-valuenow="Math.round(currentTime || 0)"
+            @pointerdown="handleProgressPointerDown"
+            @mousedown="handleProgressMouseDown"
+            @touchstart="handleProgressTouchStart"
+          >
+            <div class="progress" :style="{ width: progressPercent + '%' }"></div>
           </div>
           <div class="time-display">
             <span>{{ formatTime(currentTime) }}</span>
@@ -52,29 +57,32 @@
         </div>
 
         <div class="mini-controls">
-          <button class="mini-btn"
-                  @click="prevTrack"
-                  :disabled="!currentTrack"
-                  title="上一首">
-            <Icon icon="mdi:skip-previous"
-                  width="24"
-                  height="24" />
+          <button
+            class="mini-btn"
+            @click="prevTrack"
+            :disabled="!currentTrack"
+            title="上一首"
+            aria-label="上一首"
+          >
+            <Icon icon="mdi:skip-previous" width="24" height="24" />
           </button>
-          <button class="mini-btn play-btn"
-                  @click="togglePlay"
-                  :disabled="!currentTrack"
-                  title="播放/暂停">
-            <Icon :icon="isPlaying ? 'mdi:pause' : 'mdi:play'"
-                  width="28"
-                  height="28" />
+          <button
+            class="mini-btn play-btn"
+            @click="togglePlay"
+            :disabled="!currentTrack"
+            title="播放/暂停"
+            aria-label="播放/暂停"
+          >
+            <Icon :icon="isPlaying ? 'mdi:pause' : 'mdi:play'" width="28" height="28" />
           </button>
-          <button class="mini-btn"
-                  @click="nextTrack"
-                  :disabled="!currentTrack"
-                  title="下一首">
-            <Icon icon="mdi:skip-next"
-                  width="24"
-                  height="24" />
+          <button
+            class="mini-btn"
+            @click="nextTrack"
+            :disabled="!currentTrack"
+            title="下一首"
+            aria-label="下一首"
+          >
+            <Icon icon="mdi:skip-next" width="24" height="24" />
           </button>
         </div>
       </div>
@@ -83,20 +91,18 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onUnmounted } from 'vue'
 import { useAudioStore } from '../stores/audio'
-import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue/offline'
 import HighlightedText from './HighlightedText.vue'
 import { getProxyUrl } from '../utils/media'
 
-const props = defineProps({
+defineProps({
   showMiniPlayer: {
     type: Boolean,
     default: false,
   },
 })
-
-const emit = defineEmits(['close'])
 
 const audioStore = useAudioStore()
 
@@ -149,6 +155,7 @@ const stopDrag = () => {
 onUnmounted(() => {
   document.removeEventListener('mousemove', onDrag)
   document.removeEventListener('mouseup', stopDrag)
+  unbindProgressDragListeners()
 })
 
 const togglePlay = () => {
@@ -171,18 +178,137 @@ const formatTime = (seconds) => {
   if (!seconds || isNaN(seconds)) return '00:00'
   const mins = Math.floor(seconds / 60)
   const secs = Math.floor(seconds % 60)
-  return `${mins.toString().padStart(2, '0')}:${secs
-    .toString()
-    .padStart(2, '0')}`
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+}
+
+const progressBarRef = ref(null)
+const isDraggingProgress = ref(false)
+let shouldResumeAfterProgressDrag = false
+let activeProgressPointerId = null
+let progressDragListenersBound = false
+const DRAG_LISTENER_OPTIONS = { passive: false }
+const supportsPointerEvents = typeof window !== 'undefined' && 'PointerEvent' in window
+
+const updateProgressFromEvent = (event) => {
+  const progressBar = progressBarRef.value
+  const total = Number(duration.value)
+  if (!progressBar || !Number.isFinite(total) || total <= 0) {
+    return
+  }
+
+  const rect = progressBar.getBoundingClientRect()
+  if (!rect.width) {
+    return
+  }
+
+  const touchPoint = event.touches?.[0] || event.changedTouches?.[0]
+  const clientX = touchPoint ? touchPoint.clientX : event.clientX
+  if (!Number.isFinite(clientX)) {
+    return
+  }
+
+  const clickX = Math.max(0, Math.min(clientX - rect.left, rect.width))
+  const progress = clickX / rect.width
+  const newTime = Math.max(0, Math.min(progress * total, total))
+  audioStore.updateCurrentTime(newTime)
+}
+
+const handleProgressPointerMove = (event) => {
+  if (!isDraggingProgress.value) return
+  if (activeProgressPointerId !== null && event.pointerId !== activeProgressPointerId) return
+  if (event.cancelable) {
+    event.preventDefault()
+  }
+  updateProgressFromEvent(event)
+}
+
+const handleProgressTouchOrMouseMove = (event) => {
+  if (!isDraggingProgress.value) return
+  if (event.cancelable) {
+    event.preventDefault()
+  }
+  updateProgressFromEvent(event)
+}
+
+const finishProgressDrag = () => {
+  if (!isDraggingProgress.value) return
+  isDraggingProgress.value = false
+  unbindProgressDragListeners()
+  if (shouldResumeAfterProgressDrag) {
+    shouldResumeAfterProgressDrag = false
+    audioStore.resumeAudio()
+  }
+}
+
+const handleProgressPointerUp = (event) => {
+  if (activeProgressPointerId !== null && event.pointerId !== activeProgressPointerId) return
+  activeProgressPointerId = null
+  finishProgressDrag()
+}
+
+const bindProgressDragListeners = () => {
+  if (progressDragListenersBound) return
+  progressDragListenersBound = true
+
+  if (supportsPointerEvents) {
+    document.addEventListener('pointermove', handleProgressPointerMove, DRAG_LISTENER_OPTIONS)
+    document.addEventListener('pointerup', handleProgressPointerUp)
+    document.addEventListener('pointercancel', handleProgressPointerUp)
+  } else {
+    document.addEventListener('mousemove', handleProgressTouchOrMouseMove, DRAG_LISTENER_OPTIONS)
+    document.addEventListener('mouseup', finishProgressDrag)
+    document.addEventListener('touchmove', handleProgressTouchOrMouseMove, DRAG_LISTENER_OPTIONS)
+    document.addEventListener('touchend', finishProgressDrag)
+    document.addEventListener('touchcancel', finishProgressDrag)
+  }
+}
+
+const unbindProgressDragListeners = () => {
+  if (!progressDragListenersBound) return
+  progressDragListenersBound = false
+
+  document.removeEventListener('pointermove', handleProgressPointerMove, DRAG_LISTENER_OPTIONS)
+  document.removeEventListener('pointerup', handleProgressPointerUp)
+  document.removeEventListener('pointercancel', handleProgressPointerUp)
+  document.removeEventListener('mousemove', handleProgressTouchOrMouseMove, DRAG_LISTENER_OPTIONS)
+  document.removeEventListener('mouseup', finishProgressDrag)
+  document.removeEventListener('touchmove', handleProgressTouchOrMouseMove, DRAG_LISTENER_OPTIONS)
+  document.removeEventListener('touchend', finishProgressDrag)
+  document.removeEventListener('touchcancel', finishProgressDrag)
+}
+
+const startProgressDrag = (event, pointerId = null) => {
+  const total = Number(duration.value)
+  if (!Number.isFinite(total) || total <= 0) {
+    return
+  }
+  if (event.cancelable) {
+    event.preventDefault()
+  }
+  shouldResumeAfterProgressDrag = Boolean(isPlaying.value)
+  if (shouldResumeAfterProgressDrag) {
+    audioStore.pauseAudio()
+  }
+  isDraggingProgress.value = true
+  activeProgressPointerId = pointerId
+  updateProgressFromEvent(event)
+  bindProgressDragListeners()
+}
+
+const handleProgressPointerDown = (event) => {
+  if (!supportsPointerEvents) return
+  if (event.button != null && event.button !== 0) return
+  startProgressDrag(event, event.pointerId ?? null)
 }
 
 const handleProgressMouseDown = (event) => {
-  const progressBar = event.target
-  const rect = progressBar.getBoundingClientRect()
-  const clickX = event.clientX - rect.left
-  const width = rect.width
-  const progress = clickX / width
-  audioStore.updateCurrentTime(progress * duration.value)
+  if (supportsPointerEvents) return
+  startProgressDrag(event)
+}
+
+const handleProgressTouchStart = (event) => {
+  if (supportsPointerEvents) return
+  startProgressDrag(event)
 }
 </script>
 
@@ -190,7 +316,7 @@ const handleProgressMouseDown = (event) => {
 .mini-player {
   position: fixed;
   width: 320px;
-  background: rgba(15, 23, 42, 0.95);
+  background: var(--panel-bg);
   backdrop-filter: blur(20px);
   border-radius: 20px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
@@ -234,9 +360,9 @@ const handleProgressMouseDown = (event) => {
   height: 32px;
   border-radius: 50%;
   border: none;
-  background: rgba(30, 41, 59, 0.4);
+  background: var(--panel-bg-soft);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -339,12 +465,13 @@ const handleProgressMouseDown = (event) => {
 
 .progress-bar {
   height: 6px;
-  background: rgba(30, 41, 59, 0.4);
+  background: var(--panel-bg-soft);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--surface-2);
   border-radius: 3px;
   overflow: hidden;
   cursor: pointer;
+  touch-action: none;
   transition: all 0.2s ease;
 }
 
@@ -367,7 +494,7 @@ const handleProgressMouseDown = (event) => {
   right: 0;
   width: 15px;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3));
+  background: linear-gradient(90deg, transparent, var(--surface-strong));
   animation: shine 2s infinite;
 }
 
@@ -401,9 +528,9 @@ const handleProgressMouseDown = (event) => {
   height: 40px;
   border-radius: 50%;
   border: none;
-  background: rgba(30, 41, 59, 0.4);
+  background: var(--panel-bg-soft);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--surface-2);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -422,7 +549,7 @@ const handleProgressMouseDown = (event) => {
   width: 0;
   height: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface-3);
   transform: translate(-50%, -50%);
   transition: all 0.3s ease;
 }

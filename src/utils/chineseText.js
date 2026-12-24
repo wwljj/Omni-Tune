@@ -128,7 +128,6 @@ const COMMON_CHAR_MAP = {
   後: '后',
   護: '护',
   壞: '坏',
-  還: '还',
   歡: '欢',
   黃: '黄',
   會: '会',
@@ -408,7 +407,9 @@ const applyPhraseMap = (text = '') => {
 }
 
 const applyCharacterMap = (text = '') =>
-  Array.from(text).map((char) => COMMON_CHAR_MAP[char] || char).join('')
+  Array.from(text)
+    .map((char) => COMMON_CHAR_MAP[char] || char)
+    .join('')
 
 const createConverter = (fromLocale) => {
   try {
@@ -447,7 +448,5 @@ export const convertTraditionalLines = (lines = []) =>
   lines.map((line) => ({
     ...line,
     text: convertTraditionalText(line?.text || ''),
-    translation: line?.translation
-      ? convertTraditionalText(line.translation)
-      : line?.translation,
+    translation: line?.translation ? convertTraditionalText(line.translation) : line?.translation,
   }))
