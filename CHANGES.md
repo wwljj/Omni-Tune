@@ -890,6 +890,7 @@
 **根因**：服务器出口 IP 未登录时调用 `api.bilibili.com/x/web-interface/view` / `playurl` 被 B 站风控返回 **HTTP 412**（`request was banned`）。原代码只在「用户已登录且 Cookie 缺 buvid3」时才补 buvid3，未登录请求完全不发 Cookie → `/api/audio/url` 恒失败 → 前端重试 3 次（0.5s/1s 退避）+ 播放失败后自动下载回退再失败 + 自动切下一首，形成数秒等待。
 
 **修复**（`server/providers/bilibili.js`）：
+
 - 新增 `ensureFingerprint()`：首次需要时请求官方 `x/frontend/finger/spi` 获取真实 `buvid3/buvid4`，24 小时内存缓存，并发请求合并为一次；失败退化为随机格式 `XY...infoc`。
 - `withFingerprint()` 统一补齐：任何请求（包括未登录）Cookie 里没有 `buvid3=` 时自动附加。
 - `resolveCookie()` 兜底读取 `process.env.BILIBILI_COOKIE`（此前该环境变量代码里 0 引用）。
@@ -897,3 +898,27 @@
 - 新增 `tests/bilibiliProvider.test.js` 5 项（匿名带指纹、指纹只取一次、补齐/保留用户 Cookie、环境变量兜底、失败退化随机格式）。
 
 **验证**：`npm run check` 137 tests pass；服务器实测 `/api/audio/url` 从 412 失败变为 `success:true`，`/api/proxy/audio?mode=stream` 返回 206（ttfb 0.16s）。
+
+## 2026-12-24 手机端首播提速：移动端选小体积音轨 + 回退不再整文件下载
+
+**背景**：412 修复后电脑端正常，手机端仍明显偏慢。实测根因有两条：
+
+1. 公网服务器出口带宽只有 ~525–590 KB/s（~4.7 Mbps，并行连接不叠加）；而 `pickPreferredDashAudio` 按带宽打分总是选最大的音轨 `30280`（6.1 MB，3 条音轨分别是 30280=6.1 MB / 30232=3.1 MB / 30216=1.6 MB），整首下载需要 11 秒以上。
+2. 手机上只要播放出错，`handlePlaybackFailure` 的两条回退（`canRetryWithoutPlaybackCache`、`canTryBufferedProxyFallback`）都用 `forceProxyMode: 'buffer'` 整文件下载，必须等整个文件下完才开始出声（~11 秒），且失败后还会自动切下一首重复这一过程。
+
+### 服务端
+
+- `server/providers/bilibili.js`：新增 `MIN_MOBILE_AUDIO_BANDWIDTH = 96000`；`pickPreferredDashAudio(audioList, options)` 增加 `preferLowBandwidth` 分支——先取 Safari 兼容候选（无则全部），再筛 `bandwidth >= 96000`（无则退回全部），取其中带宽最小的一条；桌面端保持原「带宽越大越好」评分。`getAudioUrl` 的缓存键增加第 4 段 `mobile|full`，避免移动端与桌面端互相命中。
+- `server/routes/audio.js`：新增 `MOBILE_UA_PATTERN = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|OpenHarmony/i`，`/api/audio/url` 按 UA 或 `?mobile=1` 判定 `isMobileClient`，传给 provider。
+- `server/routes/proxy.js`：`normalizeAudioContentType` 把 `video/mp4` 也归一为 `audio/mp4`（B 站 mcdn 常把音频流标成 video/mp4，iOS Safari `<audio>` 对其 Range 行为不稳）。
+
+### 前端
+
+- `src/api/bilibili.js`：`getAudioUrl(bvid)` 在移动端（`isMobileDevice() || isIOSDevice()`）时带 `mobile: 1` 参数。
+- `src/stores/audio.js`：`handlePlaybackFailure` 的 `canRetryWithoutPlaybackCache` 与 `canTryBufferedProxyFallback` 两处回退把 `forceProxyMode: 'buffer'` 改为 `'stream'`（流式起播，不再整文件下载后才出声）。
+
+### 测试与验证
+
+- `tests/bilibiliProvider.test.js` 新增 2 项：移动端选到 `30232.m4s`（3.1 MB）而桌面端仍选 `30280.m4s`；移动端与桌面端音频 URL 缓存互相独立（共 7 项）。
+- `npx prettier --write` → `npm run check` **139 tests pass**（lint 0 error 0 warning）→ `vite build` 通过（index-yj4anILd.js 158.50 kB gzip 53.69）。
+- 清理了排查期间在仓库根目录产生的 21 个 `tmp-*` 临时文件。

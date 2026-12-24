@@ -28,6 +28,12 @@ const normalizeAudioContentType = (url, contentType) => {
     normalizedType = 'audio/mp4'
   }
 
+  // B 站 mcdn 常把音频流标成 video/mp4，<audio> 在 iOS Safari 上对这种
+  // Content-Type 的 Range 请求行为不稳定，统一改回 audio/mp4。
+  if (normalizedType === 'video/mp4') {
+    normalizedType = 'audio/mp4'
+  }
+
   return normalizedType
 }
 

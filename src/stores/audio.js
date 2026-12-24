@@ -2249,7 +2249,7 @@ export const useAudioStore = defineStore('audio', {
           },
           {
             preserveFailures: true,
-            forceProxyMode: 'buffer',
+            forceProxyMode: 'stream',
             addToHistory: false,
             startAt: this.currentTime,
             skipAudioCache: true,
@@ -2274,7 +2274,7 @@ export const useAudioStore = defineStore('audio', {
         } = audio
         this.playAudio(
           { ...retryAudio, _bufferedProxyRetried: true },
-          { preserveFailures: true, forceProxyMode: 'buffer' }
+          { preserveFailures: true, forceProxyMode: 'stream' }
         )
         return
       }

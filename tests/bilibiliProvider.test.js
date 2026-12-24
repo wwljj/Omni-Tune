@@ -125,3 +125,73 @@ test('设备指纹接口失败时退化为随机 buvid3 格式', async () => {
     }
   )
 })
+
+const dashAudioList = [
+  {
+    id: 30280,
+    bandwidth: 216670,
+    codecs: 'mp4a.40.2',
+    mimeType: 'audio/mp4',
+    baseUrl: 'https://cdn.example.com/30280.m4s',
+  },
+  {
+    id: 30232,
+    bandwidth: 110733,
+    codecs: 'mp4a.40.2',
+    mimeType: 'audio/mp4',
+    baseUrl: 'https://cdn.example.com/30232.m4s',
+  },
+  {
+    id: 30216,
+    bandwidth: 57574,
+    codecs: 'mp4a.40.5',
+    mimeType: 'audio/mp4',
+    baseUrl: 'https://cdn.example.com/30216.m4s',
+  },
+]
+
+test('移动端优先选择体积更小但仍可用的 Safari 兼容音轨', async () => {
+  const provider = new BilibiliProvider()
+  const responses = []
+  await withStubbedAxios(
+    async (url, config) => {
+      if (url.includes('/x/frontend/finger/spi')) {
+        return spiResponse
+      }
+      responses.push(config.params)
+      return {
+        data: { code: 0, data: { dash: { audio: dashAudioList } } },
+      }
+    },
+    async () => {
+      const mobileUrl = await provider.getAudioUrl('BVmobile', 99, 16, 64, { mobile: true })
+      const desktopUrl = await provider.getAudioUrl('BVmobile', 99, 16, 64, {})
+      assert.match(mobileUrl, /30232\.m4s$/)
+      assert.match(desktopUrl, /30280\.m4s$/)
+    }
+  )
+  // 移动端与桌面端缓存键分开，避免互相命中
+  assert.equal(responses.length, 2)
+})
+
+test('移动端与桌面端音频缓存互相独立', async () => {
+  const provider = new BilibiliProvider()
+  let playurlCount = 0
+  await withStubbedAxios(
+    async (url) => {
+      if (url.includes('/x/frontend/finger/spi')) {
+        return spiResponse
+      }
+      playurlCount += 1
+      return { data: { code: 0, data: { dash: { audio: dashAudioList } } } }
+    },
+    async () => {
+      const first = await provider.getAudioUrl('BVcache', 7, 16, 64, { mobile: true })
+      const second = await provider.getAudioUrl('BVcache', 7, 16, 64, { mobile: true })
+      assert.equal(first, second)
+      assert.equal(playurlCount, 1)
+      await provider.getAudioUrl('BVcache', 7, 16, 64, {})
+      assert.equal(playurlCount, 2)
+    }
+  )
+})

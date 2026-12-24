@@ -4,9 +4,16 @@ const bilibiliProvider = require('../providers/bilibili')
 const logger = require('../utils/logger')
 const { getSessionBilibiliCookie } = require('../utils/sessionState')
 
+const MOBILE_UA_PATTERN = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|OpenHarmony/i
+
 router.get('/url', async (req, res) => {
   const { bvid } = req.query
-  const preferAppleCompatibility = /iPhone|iPad|iPod/i.test(req.headers['user-agent'] || '')
+  const userAgent = req.headers['user-agent'] || ''
+  const preferAppleCompatibility = /iPhone|iPad|iPod/i.test(userAgent)
+  // 手机端（含 iPhone「请求桌面网站」发出的 Macintosh UA）统一传 mobile=1，
+  // 服务端据此选体积更小的音轨（服务器出口带宽只有 ~550KB/s）。
+  const isMobileClient =
+    req.query.mobile === '1' || req.query.mobile === 'true' || MOBILE_UA_PATTERN.test(userAgent)
 
   if (!bvid) {
     return res.json({ code: -1, message: '缺少 bvid 参数' })
@@ -32,6 +39,7 @@ router.get('/url', async (req, res) => {
     const audioUrl = await bilibiliProvider.getAudioUrl(bvid, videoInfo.cid, 16, 64, {
       cookie: sessionCookie,
       preferAppleCompatibility,
+      mobile: isMobileClient,
     })
 
     if (!audioUrl) {

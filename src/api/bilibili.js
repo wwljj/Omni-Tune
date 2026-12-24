@@ -1,5 +1,5 @@
 import http from './http'
-import { API_BASE_URL } from '../config/api'
+import { API_BASE_URL, isMobileDevice, isIOSDevice } from '../config/api'
 import { normalizeTrack } from '../utils/track'
 import { removeAccountStorage, writeAccountTextStorage } from '../utils/accountStorage'
 
@@ -176,10 +176,14 @@ const bilibiliApi = {
       return AUDIO_URL_REQUEST_CACHE.get(cacheKey)
     }
 
+    // 手机端让服务端选体积更小的音轨：服务器出口带宽只有 ~550KB/s，
+    // dash 最大音轨 6.1MB 要下 11s，换成 ~3MB / ~1.6MB 的音轨能直接减半/减到四分之一。
+    const mobile = isMobileDevice() || isIOSDevice()
+
     const requestPromise = (async () => {
       try {
         const response = await http.get(`${this.BASE_URL}/audio/url`, {
-          params: { bvid },
+          params: mobile ? { bvid, mobile: 1 } : { bvid },
         })
 
         if (!response.data || !response.data.success) {

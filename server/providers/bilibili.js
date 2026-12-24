@@ -8,6 +8,8 @@ const VIDEO_INFO_CACHE_MAX_ENTRIES = 128
 const AUDIO_URL_CACHE_MAX_ENTRIES = 256
 const FINGERPRINT_TTL_MS = 24 * 60 * 60 * 1000
 const FINGERPRINT_TIMEOUT_MS = 8000
+// 移动端优先选低码率音轨时，低于该码率的 HE-AAC 视作兜底而非常规选择（>96kbps 标准 AAC 更稳）
+const MIN_MOBILE_AUDIO_BANDWIDTH = 96000
 const BUVID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789'
 
 const generateRandomBuvid3 = () => {
@@ -115,7 +117,24 @@ const pickPreferredDashAudio = (audioList = [], options = {}) => {
   const candidates = audioList
     .map((audioItem) => createDashAudioCandidate(audioItem, options))
     .filter(Boolean)
-    .sort((left, right) => right.score - left.score)
+
+  if (candidates.length === 0) {
+    return null
+  }
+
+  // 移动端走服务器代理时出口带宽很窄（~550KB/s），选最小可用音轨能把首播下载量
+  // 从 6.1MB 降到 ~3MB / ~1.6MB；桌面端保持原有「带宽越大越好」的评分。
+  if (options.preferLowBandwidth === true) {
+    const compatible = candidates.filter((candidate) => candidate.safariCompatible)
+    const pool = compatible.length > 0 ? compatible : candidates
+    const acceptable = pool.filter((candidate) => candidate.bandwidth >= MIN_MOBILE_AUDIO_BANDWIDTH)
+    const chosenFrom = acceptable.length > 0 ? acceptable : pool
+    return chosenFrom.reduce((smallest, current) =>
+      current.bandwidth < smallest.bandwidth ? current : smallest
+    )
+  }
+
+  candidates.sort((left, right) => right.score - left.score)
 
   return candidates[0] || null
 }
@@ -358,10 +377,12 @@ class BilibiliProvider {
     logger.debug(`\n🚀 开始获取音频: bvid=${bvid}, cid=${cid}`)
     const resolvedCookie = this.resolveCookie(options.cookie)
     const preferAppleCompatibility = options.preferAppleCompatibility === true
+    const preferLowBandwidth = options.mobile === true
     const audioCacheKey = [
       String(bvid || ''),
       String(cid || ''),
       preferAppleCompatibility ? 'ios' : 'default',
+      preferLowBandwidth ? 'mobile' : 'full',
       getCookieCacheKey(resolvedCookie),
     ].join('::')
     const cachedAudioUrl = getCacheEntry(this.audioUrlCache, audioCacheKey, AUDIO_URL_CACHE_TTL_MS)
@@ -426,6 +447,7 @@ class BilibiliProvider {
       if (data.dash && data.dash.audio) {
         const preferredDashAudio = pickPreferredDashAudio(data.dash.audio, {
           preferAppleCompatibility,
+          preferLowBandwidth,
         })
 
         if (preferredDashAudio) {
