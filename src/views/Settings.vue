@@ -452,11 +452,14 @@
         </div>
       </div>
     </Teleport>
+
+    <PwaInstallGuideModal :visible="showInstallGuide" @close="showInstallGuide = false" />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import PwaInstallGuideModal from '../components/PwaInstallGuideModal.vue'
 import { usePwaInstall } from '../composables/usePwaInstall'
 import { useShortcutsHelp } from '../composables/useShortcutsHelp'
 import {
@@ -588,16 +591,14 @@ const pwaInstallHint = computed(() => {
   return '在浏览器菜单中找到「安装应用」或「添加到主屏幕」。'
 })
 
+const showInstallGuide = ref(false)
+
 const showInstallHelp = () => {
   if (pwaInstall.isInstalled.value) {
     toastSuccess('已安装到桌面')
     return
   }
-  if (pwaInstall.ios) {
-    toastInfo('Safari：分享 → 添加到主屏幕')
-    return
-  }
-  toastInfo('浏览器菜单：安装应用 / 添加到主屏幕')
+  showInstallGuide.value = true
 }
 
 const handleInstallApp = async () => {
