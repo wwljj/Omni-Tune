@@ -1,14 +1,17 @@
 import http from './http'
 import { API_BASE_URL } from '../config/api'
 
+export const DEFAULT_LYRICS_SOURCE = 'netease'
+
 const lyricsApi = {
   BASE_URL: `${API_BASE_URL}/lyrics`,
+  DEFAULT_SOURCE: DEFAULT_LYRICS_SOURCE,
   SOURCES: [
-    { value: 'lrclib', label: 'LRCLIB' },
     { value: 'netease', label: '网易云' },
+    { value: 'lrclib', label: 'LRCLIB' },
   ],
 
-  async searchLyrics(title, artist, source = 'lrclib', duration = 0) {
+  async searchLyrics(title, artist, source = DEFAULT_LYRICS_SOURCE, duration = 0) {
     try {
       const response = await http.get(`${this.BASE_URL}/search`, {
         params: { title, artist, source, duration },
@@ -19,7 +22,7 @@ const lyricsApi = {
     }
   },
 
-  async getLyrics(id, source = 'lrclib', meta = {}) {
+  async getLyrics(id, source = DEFAULT_LYRICS_SOURCE, meta = {}) {
     try {
       const response = await http.get(`${this.BASE_URL}/get`, {
         params: { id, source, ...meta },

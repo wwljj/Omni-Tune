@@ -25,8 +25,9 @@ const DEFAULT_TIMEOUTS = {
 const DEFAULT_NETEASE_LIMIT = 10
 const SUPPORTED_SOURCES = ['lrclib', 'netease']
 
+const DEFAULT_SOURCE = 'netease'
 const resolveSource = (value) => {
-  const source = String(value || 'lrclib').toLowerCase()
+  const source = String(value || DEFAULT_SOURCE).toLowerCase()
   return SUPPORTED_SOURCES.includes(source) ? source : ''
 }
 

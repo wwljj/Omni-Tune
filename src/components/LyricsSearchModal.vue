@@ -147,7 +147,7 @@ const searching = ref(false)
 const searched = ref(false)
 const errorMessage = ref('')
 const fallbackNotice = ref('')
-const source = ref('lrclib')
+const source = ref(lyricsApi.DEFAULT_SOURCE || 'netease')
 const sourceOptions = lyricsApi.SOURCES
 
 const changeSource = (nextSource) => {
