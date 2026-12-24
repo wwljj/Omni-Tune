@@ -882,3 +882,18 @@
 
 - `npx prettier --write` → `npm run check` **144 项全部通过**（lint 0 error 0 warning）；`vite build` 通过（BilibiliLoginModal 34.34 kB gzip 12.42，Settings 26.83 kB）。
 - 后端重启（pid 7772 → 16508）后 curl 冒烟：`POST /api/auth/pairing-code` 未登录 → 401；`POST /api/auth/login/options` 带 `Origin: https://muse.jdyun.fun` → `rpId: "muse.jdyun.fun"`（按 Origin 自动推导 RP ID 正常）。
+
+## 2026-12-24 修复：服务器部署后首播慢/失败的根因（B 站 412 风控）
+
+**现象**：部署到公网服务器后，点击播放要等很久才出声甚至失败（本机一切正常）。
+
+**根因**：服务器出口 IP 未登录时调用 `api.bilibili.com/x/web-interface/view` / `playurl` 被 B 站风控返回 **HTTP 412**（`request was banned`）。原代码只在「用户已登录且 Cookie 缺 buvid3」时才补 buvid3，未登录请求完全不发 Cookie → `/api/audio/url` 恒失败 → 前端重试 3 次（0.5s/1s 退避）+ 播放失败后自动下载回退再失败 + 自动切下一首，形成数秒等待。
+
+**修复**（`server/providers/bilibili.js`）：
+- 新增 `ensureFingerprint()`：首次需要时请求官方 `x/frontend/finger/spi` 获取真实 `buvid3/buvid4`，24 小时内存缓存，并发请求合并为一次；失败退化为随机格式 `XY...infoc`。
+- `withFingerprint()` 统一补齐：任何请求（包括未登录）Cookie 里没有 `buvid3=` 时自动附加。
+- `resolveCookie()` 兜底读取 `process.env.BILIBILI_COOKIE`（此前该环境变量代码里 0 引用）。
+- `search / getVideoInfo / getAudioUrl / getAudioUrlByAid` 请求前都先 `await ensureFingerprint()`。
+- 新增 `tests/bilibiliProvider.test.js` 5 项（匿名带指纹、指纹只取一次、补齐/保留用户 Cookie、环境变量兜底、失败退化随机格式）。
+
+**验证**：`npm run check` 137 tests pass；服务器实测 `/api/audio/url` 从 412 失败变为 `success:true`，`/api/proxy/audio?mode=stream` 返回 206（ttfb 0.16s）。
