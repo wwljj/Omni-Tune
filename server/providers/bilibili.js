@@ -6,7 +6,25 @@ const VIDEO_INFO_CACHE_TTL_MS = 10 * 60 * 1000
 const AUDIO_URL_CACHE_TTL_MS = 10 * 60 * 1000
 const VIDEO_INFO_CACHE_MAX_ENTRIES = 128
 const AUDIO_URL_CACHE_MAX_ENTRIES = 256
-let buvid3MissingWarned = false
+const FINGERPRINT_TTL_MS = 24 * 60 * 60 * 1000
+const FINGERPRINT_TIMEOUT_MS = 8000
+const BUVID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789'
+
+const generateRandomBuvid3 = () => {
+  let result = 'XY'
+  for (let i = 0; i < 15; i += 1) {
+    result += BUVID_CHARS.charAt(Math.floor(Math.random() * BUVID_CHARS.length))
+  }
+  return `${result}infoc`
+}
+
+const appendCookie = (cookie, extra) => {
+  const base = String(cookie || '').trim()
+  if (!base) {
+    return extra
+  }
+  return `${base}${base.endsWith(';') ? '' : ';'} ${extra}`
+}
 
 const normalizeMediaUrl = (url = '') => {
   if (!url || typeof url !== 'string') {
@@ -162,14 +180,66 @@ class BilibiliProvider {
     this.referer = 'https://www.bilibili.com/'
     this.videoInfoCache = new Map()
     this.audioUrlCache = new Map()
+    this.fingerprint = { buvid3: '', buvid4: '', fetchedAt: 0 }
+    this.fingerprintPromise = null
+    this.anonymousWarned = false
   }
 
   resolveCookie(cookieOverride) {
-    return typeof cookieOverride === 'string' ? cookieOverride : ''
+    if (typeof cookieOverride === 'string' && cookieOverride.trim()) {
+      return cookieOverride.trim()
+    }
+    return String(process.env.BILIBILI_COOKIE || '').trim()
+  }
+
+  async ensureFingerprint() {
+    const { buvid3, fetchedAt } = this.fingerprint
+    if (buvid3 && Date.now() - fetchedAt < FINGERPRINT_TTL_MS) {
+      return this.fingerprint
+    }
+    if (!this.fingerprintPromise) {
+      this.fingerprintPromise = this.fetchFingerprint().finally(() => {
+        this.fingerprintPromise = null
+      })
+    }
+    return this.fingerprintPromise
+  }
+
+  async fetchFingerprint() {
+    try {
+      const response = await axios.get(`${this.baseURL}/x/frontend/finger/spi`, {
+        headers: {
+          'User-Agent': this.userAgent,
+          Referer: this.referer,
+          Accept: 'application/json, text/plain, */*',
+        },
+        timeout: FINGERPRINT_TIMEOUT_MS,
+      })
+      const buvid3 = response.data?.data?.b_3
+      const buvid4 = response.data?.data?.b_4 || ''
+      if (buvid3) {
+        this.fingerprint = { buvid3, buvid4, fetchedAt: Date.now() }
+        return this.fingerprint
+      }
+    } catch (error) {
+      logger.warn('获取 B 站设备指纹失败，改用随机 buvid3:', error.message)
+    }
+    this.fingerprint = { buvid3: generateRandomBuvid3(), buvid4: '', fetchedAt: Date.now() }
+    return this.fingerprint
+  }
+
+  withFingerprint(cookie) {
+    let requestCookie = String(cookie || '').trim()
+    if (!requestCookie.includes('buvid3=')) {
+      const buvid3 = this.fingerprint.buvid3 || generateRandomBuvid3()
+      requestCookie = appendCookie(requestCookie, `buvid3=${buvid3}`)
+    }
+    return requestCookie
   }
 
   getHeaders(cookieOverride) {
-    const resolvedCookie = this.resolveCookie(cookieOverride)
+    const hasUserCookie = typeof cookieOverride === 'string' && cookieOverride.trim().length > 0
+    const resolvedCookie = this.withFingerprint(this.resolveCookie(cookieOverride))
     const headers = {
       'User-Agent': this.userAgent,
       Referer: this.referer,
@@ -183,11 +253,10 @@ class BilibiliProvider {
       'Upgrade-Insecure-Requests': '1',
     }
 
-    if (resolvedCookie) {
-      headers['Cookie'] = resolvedCookie
-      logger.debug('✅ 请求头已准备，Cookie 长度:', resolvedCookie.length)
-    } else {
-      logger.warn('⚠️ 警告：未检测到 Cookie！')
+    headers['Cookie'] = resolvedCookie
+    if (!hasUserCookie && !this.anonymousWarned) {
+      this.anonymousWarned = true
+      logger.debug('未登录请求：已自动附带 buvid3 设备指纹')
     }
 
     return headers
@@ -195,6 +264,7 @@ class BilibiliProvider {
 
   async search(keyword, page = 1, limit = 20, options = {}) {
     try {
+      await this.ensureFingerprint()
       const response = await axios.get(`${this.baseURL}/x/web-interface/search/all`, {
         params: { keyword, page, limit },
         headers: this.getHeaders(options.cookie),
@@ -258,6 +328,7 @@ class BilibiliProvider {
     }
 
     try {
+      await this.ensureFingerprint()
       const response = await axios.get(`${this.baseURL}/x/web-interface/view`, {
         params: { bvid },
         headers: this.getHeaders(options.cookie),
@@ -299,23 +370,9 @@ class BilibiliProvider {
       return cachedAudioUrl
     }
 
-    // 1. 自动检查并修补 Cookie (如果缺少 buvid3)
-    let requestCookie = resolvedCookie
-    if (requestCookie && !requestCookie.includes('buvid3=')) {
-      if (!buvid3MissingWarned) {
-        buvid3MissingWarned = true
-        logger.warn(
-          '⚠️ 检测到 Cookie 可能不完整 (缺少 buvid3)，将临时补随机 buvid3（后续不再重复提示）'
-        )
-      } else {
-        logger.debug('Cookie 缺少 buvid3，已临时补随机 buvid3')
-      }
-      // 生成一个简单的随机 buvid3 (格式: XYxxxxx...infoc)
-      const randomBuvid = 'XY' + Math.random().toString(36).substr(2, 15) + 'infoc'
-      const separator = requestCookie.endsWith(';') ? '' : ';'
-      requestCookie = `${requestCookie}${separator} buvid3=${randomBuvid}`
-      logger.debug('✅ 已临时修补 Cookie')
-    }
+    // 1. 未登录请求也要带上 buvid3 设备指纹，否则 B 站会对服务器出口 IP 返回 412
+    await this.ensureFingerprint()
+    const requestCookie = this.withFingerprint(resolvedCookie)
 
     try {
       // 2. 使用最新推荐的参数组合
@@ -412,6 +469,7 @@ class BilibiliProvider {
 
   async getAudioUrlByAid(aid, cid, fnval = 16, qn = 64, options = {}) {
     try {
+      await this.ensureFingerprint()
       const response = await axios.get(`${this.baseURL}/x/player/playurl`, {
         params: { avid: aid, cid, fnval, qn, fourk: 1 },
         headers: this.getHeaders(options.cookie),
@@ -452,4 +510,6 @@ class BilibiliProvider {
   }
 }
 
-module.exports = new BilibiliProvider()
+const bilibiliProvider = new BilibiliProvider()
+bilibiliProvider.BilibiliProvider = BilibiliProvider
+module.exports = bilibiliProvider
