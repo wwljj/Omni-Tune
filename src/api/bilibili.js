@@ -65,6 +65,12 @@ const getCachedAudioUrl = (cacheKey) => {
   return null
 }
 
+const clearCachedAudioUrl = (cacheKey) => {
+  if (cacheKey) {
+    AUDIO_URL_CACHE.delete(cacheKey)
+  }
+}
+
 const setCachedAudioUrl = (cacheKey, url) => {
   if (!cacheKey || !url) {
     return
@@ -159,6 +165,11 @@ const bilibiliApi = {
     SEARCH_REQUEST_CACHE.set(cacheKey, requestPromise)
 
     return requestPromise
+  },
+
+  clearAudioUrlCache(bvid) {
+    const cacheKey = getAudioUrlCacheKey(bvid)
+    clearCachedAudioUrl(cacheKey)
   },
 
   async getAudioUrl(bvid) {

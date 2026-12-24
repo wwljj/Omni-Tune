@@ -22,6 +22,7 @@ import { normalizeLyricsLines } from '../utils/lyrics'
 import { hasSameTrackIds } from '../utils/trackSort'
 import { resolveServerStreamUrl } from '../utils/streamUrl'
 import { shouldUseAudioCacheForTrack as shouldUseAudioCacheForTrackInAudio } from '../utils/audioCachePolicy'
+import { shouldUseDirectOnlineSource } from '../utils/onlinePlaybackSource'
 import {
   hydratePlaybackCacheReadyMap,
   savePlaybackCacheReadyEntries,
@@ -2259,6 +2260,37 @@ export const useAudioStore = defineStore('audio', {
         return
       }
 
+      const canRetryWithoutDirectSource =
+        audio?._directSource &&
+        !audio?._directSourceRetried &&
+        audio &&
+        !audio.isLocal &&
+        !audio.isCloud &&
+        !audio.isDownloaded
+
+      if (canRetryWithoutDirectSource) {
+        const lookupId = getOnlineTrackLookupId(audio)
+        if (lookupId) {
+          AUDIO_URL_CACHE.delete(lookupId)
+          bilibiliApi.clearAudioUrlCache(lookupId)
+        }
+        this.playAudio(
+          {
+            ...audio,
+            _directSource: false,
+            _directSourceRetried: true,
+            _skipDirectSource: true,
+          },
+          {
+            preserveFailures: true,
+            forceProxyMode: 'stream',
+            addToHistory: false,
+            startAt: this.currentTime,
+          }
+        )
+        return
+      }
+
       const canTryBufferedProxyFallback =
         !audio?._bufferedProxyRetried &&
         this.canRetryWithBufferedProxy(audio, {
@@ -2740,6 +2772,17 @@ export const useAudioStore = defineStore('audio', {
             activeAudioCacheObjectUrl = cachedOnlineAudio.url
             nextAudio._playedFromAudioCache = true
             nextAudio._audioCacheKey = cachedOnlineAudio.key
+            needsProxy = false
+          } else if (
+            shouldUseDirectOnlineSource(nextAudio, {
+              audioUrl,
+              forceProxyMode,
+              isMobile: isMobileDevice(),
+              isIOS: isIOSDevice(),
+            })
+          ) {
+            // 移动端直连 B 站 CDN：绕开服务器出口带宽上限，失败时回退代理
+            nextAudio._directSource = true
             needsProxy = false
           } else if (nextAudio.playbackCacheUrl && !nextAudio._skipPlaybackCache) {
             audioUrl = resolveServerStreamUrl(nextAudio.playbackCacheUrl)
