@@ -2130,7 +2130,7 @@ export const useAudioStore = defineStore('audio', {
     markPlaybackBlocked(audio, { forceProxyMode = null, fromAutoAdvance = false } = {}) {
       this.isPlaying = false
       clearPendingOnlinePlaybackCacheWarmup()
-      this.pendingBackgroundResume = isDocumentHidden() && !fromAutoAdvance
+      this.pendingBackgroundResume = isDocumentHidden()
       this.pendingPlayAudio = audio
         ? {
             ...audio,
@@ -2753,7 +2753,9 @@ export const useAudioStore = defineStore('audio', {
                 ? IOS_AUTO_ADVANCE_PLAYBACK_CACHE_TIMEOUT_MS
                 : IOS_PLAYBACK_CACHE_TIMEOUT_MS,
               showPreparingToast: !fromAutoAdvance,
-              fastFallback: !fromAutoAdvance,
+              // 任何情况都不等待服务端转码：prepare 已排队，先用流地址开播，
+              // 后台自动切歌时尤其不能轮询等待（iOS 后台定时器会被节流）。
+              fastFallback: true,
             })
 
             if (sessionId !== this.playbackSessionId) {
@@ -3175,8 +3177,10 @@ export const useAudioStore = defineStore('audio', {
       }
 
       if (fromNativeEnded && isIOSDevice()) {
-        await this.prepareAutoAdvanceCandidates(this.currentAudio).catch(() => {})
-        await this.preCacheAutoAdvanceCandidates(this.currentAudio).catch(() => {})
+        // 不阻塞自动切歌：预取/缓存准备在后台进行，避免后台定时器被节流时
+        // 等待转码导致「进度条在动但没声音」。
+        void this.prepareAutoAdvanceCandidates(this.currentAudio).catch(() => {})
+        void this.preCacheAutoAdvanceCandidates(this.currentAudio).catch(() => {})
       }
 
       if (this.playQueue.length > 0) {
