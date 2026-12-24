@@ -10,23 +10,29 @@ export const PWA_GUIDE_TIPS = [
 export const PWA_IOS_STEPS = [
   {
     key: 'ios-open',
-    title: '用 Safari 打开本页面',
+    title: '用 Safari 打开本页面，点地址栏的「页面菜单」',
     description:
-      '必须是系统自带的 Safari 浏览器。如果链接是在微信、QQ 里点开的，先点右上角「…」→「在默认浏览器中打开」。',
+      '必须是系统自带的 Safari。在微信 / QQ 里点开链接时，先点右上角「…」→「在默认浏览器中打开」。打开后点底部地址栏最左边的「页面菜单」按钮（图标像几条横线）。',
     illustration: 'ios-safari',
+    screenshot: '/guide/ios-page-menu.png',
+    screenshotAlt: 'Safari 底部地址栏左侧的页面菜单按钮，红色箭头指向它',
   },
   {
     key: 'ios-share',
-    title: '点底部工具栏的「分享」按钮',
-    description: '在 Safari 底部（iPad 在右上角）找到「方框 + 向上箭头」的分享按钮并点击。',
+    title: '在弹出的菜单里点「共享」',
+    description: '在页面菜单里找到第一项「共享」（方框 + 向上箭头的图标），点它打开分享菜单。',
     illustration: 'ios-share',
+    screenshot: '/guide/ios-share.png',
+    screenshotAlt: 'Safari 页面菜单，红色箭头指向第一项「共享」',
   },
   {
     key: 'ios-add',
-    title: '在菜单里选「添加到主屏幕」',
+    title: '在分享菜单里向上滑，点「添加到主屏幕」',
     description:
-      '分享菜单弹出后，手指向上滑动找到「添加到主屏幕」（一般在中间偏下位置，图标是方框里一个加号）。',
+      '分享菜单弹出后手指向上滑动，在「添加到个人收藏」「在页面上查找」下方找到「添加到主屏幕」（图标是方框里一个加号），点它。',
     illustration: 'ios-add',
+    screenshot: '/guide/ios-add-home.png',
+    screenshotAlt: '分享菜单，红色箭头指向「添加到主屏幕」',
   },
   {
     key: 'ios-confirm',

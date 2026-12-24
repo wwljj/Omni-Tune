@@ -45,209 +45,230 @@
                   <div class="install-guide-step-desc">{{ step.description }}</div>
                 </div>
               </div>
-              <div class="install-guide-art" aria-hidden="true">
-                <!-- iOS Safari 打开 -->
-                <svg v-if="step.illustration === 'ios-safari'" viewBox="0 0 260 118">
-                  <rect x="44" y="6" width="172" height="106" rx="18" class="art-phone" />
-                  <rect x="112" y="10" width="36" height="6" rx="3" class="art-notch" />
-                  <rect x="52" y="22" width="156" height="14" rx="7" class="art-page" />
-                  <text x="62" y="32" class="art-caption">jdyun.fun</text>
-                  <rect x="52" y="42" width="156" height="48" rx="8" class="art-page" />
-                  <rect x="62" y="52" width="84" height="8" rx="4" class="art-bar" />
-                  <rect x="62" y="66" width="118" height="6" rx="3" class="art-bar dim" />
-                  <rect x="62" y="76" width="96" height="6" rx="3" class="art-bar dim" />
-                  <rect x="52" y="94" width="156" height="14" rx="7" class="art-toolbar" />
-                  <circle cx="74" cy="101" r="2.6" class="art-dot" />
-                  <circle cx="102" cy="101" r="2.6" class="art-dot" />
-                  <circle cx="130" cy="101" r="2.6" class="art-dot" />
-                  <rect x="198" y="96" width="7" height="4" rx="2" class="art-bar" />
-                  <rect x="204" y="94" width="7" height="6" rx="2" class="art-bar" />
-                  <rect x="198" y="106" width="13" height="2" rx="1" class="art-bar" />
-                  <text x="150" y="112" text-anchor="middle" class="art-caption">
-                    用 Safari 打开
-                  </text>
-                </svg>
+              <div class="install-guide-art" :class="{ 'has-shot': step.screenshot }">
+                <button
+                  v-if="step.screenshot"
+                  class="install-guide-shot-btn"
+                  type="button"
+                  :aria-label="'放大查看：' + (step.screenshotAlt || step.title)"
+                  @click="openScreenshot(step)"
+                >
+                  <img
+                    class="install-guide-shot"
+                    :src="step.screenshot"
+                    :alt="step.screenshotAlt || step.title"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span class="install-guide-shot-zoom">
+                    <Icon icon="mdi:magnify" width="14" height="14" />
+                    点击放大
+                  </span>
+                </button>
+                <div v-if="!step.screenshot" class="install-guide-art-svg" aria-hidden="true">
+                  <!-- iOS Safari 打开 -->
+                  <svg v-if="step.illustration === 'ios-safari'" viewBox="0 0 260 118">
+                    <rect x="44" y="6" width="172" height="106" rx="18" class="art-phone" />
+                    <rect x="112" y="10" width="36" height="6" rx="3" class="art-notch" />
+                    <rect x="52" y="22" width="156" height="14" rx="7" class="art-page" />
+                    <text x="62" y="32" class="art-caption">jdyun.fun</text>
+                    <rect x="52" y="42" width="156" height="48" rx="8" class="art-page" />
+                    <rect x="62" y="52" width="84" height="8" rx="4" class="art-bar" />
+                    <rect x="62" y="66" width="118" height="6" rx="3" class="art-bar dim" />
+                    <rect x="62" y="76" width="96" height="6" rx="3" class="art-bar dim" />
+                    <rect x="52" y="94" width="156" height="14" rx="7" class="art-toolbar" />
+                    <circle cx="74" cy="101" r="2.6" class="art-dot" />
+                    <circle cx="102" cy="101" r="2.6" class="art-dot" />
+                    <circle cx="130" cy="101" r="2.6" class="art-dot" />
+                    <rect x="198" y="96" width="7" height="4" rx="2" class="art-bar" />
+                    <rect x="204" y="94" width="7" height="6" rx="2" class="art-bar" />
+                    <rect x="198" y="106" width="13" height="2" rx="1" class="art-bar" />
+                    <text x="150" y="112" text-anchor="middle" class="art-caption">
+                      用 Safari 打开
+                    </text>
+                  </svg>
 
-                <!-- iOS 分享按钮 -->
-                <svg v-else-if="step.illustration === 'ios-share'" viewBox="0 0 260 118">
-                  <rect x="44" y="6" width="172" height="106" rx="18" class="art-phone" />
-                  <rect x="52" y="22" width="156" height="44" rx="8" class="art-page" />
-                  <rect x="62" y="32" width="84" height="8" rx="4" class="art-bar" />
-                  <rect x="62" y="46" width="118" height="6" rx="3" class="art-bar dim" />
-                  <rect x="52" y="92" width="156" height="16" rx="8" class="art-toolbar" />
-                  <rect
-                    x="166"
-                    y="94"
-                    width="26"
-                    height="12"
-                    rx="6"
-                    class="art-highlight"
-                    stroke-dasharray="4 3"
-                  />
-                  <path
-                    d="M179 97v5M176 100l3-3 3 3"
-                    class="art-arrow"
-                    fill="none"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                  <text x="60" y="104" class="art-caption">底部工具栏</text>
-                </svg>
+                  <!-- iOS 分享按钮 -->
+                  <svg v-else-if="step.illustration === 'ios-share'" viewBox="0 0 260 118">
+                    <rect x="44" y="6" width="172" height="106" rx="18" class="art-phone" />
+                    <rect x="52" y="22" width="156" height="44" rx="8" class="art-page" />
+                    <rect x="62" y="32" width="84" height="8" rx="4" class="art-bar" />
+                    <rect x="62" y="46" width="118" height="6" rx="3" class="art-bar dim" />
+                    <rect x="52" y="92" width="156" height="16" rx="8" class="art-toolbar" />
+                    <rect
+                      x="166"
+                      y="94"
+                      width="26"
+                      height="12"
+                      rx="6"
+                      class="art-highlight"
+                      stroke-dasharray="4 3"
+                    />
+                    <path
+                      d="M179 97v5M176 100l3-3 3 3"
+                      class="art-arrow"
+                      fill="none"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                    <text x="60" y="104" class="art-caption">底部工具栏</text>
+                  </svg>
 
-                <!-- iOS 添加到主屏幕 -->
-                <svg v-else-if="step.illustration === 'ios-add'" viewBox="0 0 260 118">
-                  <rect x="34" y="6" width="192" height="106" rx="16" class="art-phone" />
-                  <rect x="46" y="16" width="168" height="88" rx="12" class="art-sheet" />
-                  <rect x="60" y="24" width="140" height="46" rx="8" class="art-page" />
-                  <rect x="70" y="34" width="52" height="8" rx="4" class="art-bar dim" />
-                  <rect x="70" y="50" width="64" height="8" rx="4" class="art-bar dim" />
-                  <rect
-                    x="60"
-                    y="78"
-                    width="140"
-                    height="18"
-                    rx="9"
-                    class="art-highlight"
-                    stroke-dasharray="4 3"
-                  />
-                  <circle cx="76" cy="87" r="6" class="art-icon" />
-                  <path
-                    d="M76 84v6M73 87h6"
-                    class="art-arrow"
-                    fill="none"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                  />
-                  <text x="88" y="91" class="art-caption strong">添加到主屏幕</text>
-                  <text x="60" y="108" class="art-caption">分享菜单 · 向上滑动找到</text>
-                </svg>
+                  <!-- iOS 添加到主屏幕 -->
+                  <svg v-else-if="step.illustration === 'ios-add'" viewBox="0 0 260 118">
+                    <rect x="34" y="6" width="192" height="106" rx="16" class="art-phone" />
+                    <rect x="46" y="16" width="168" height="88" rx="12" class="art-sheet" />
+                    <rect x="60" y="24" width="140" height="46" rx="8" class="art-page" />
+                    <rect x="70" y="34" width="52" height="8" rx="4" class="art-bar dim" />
+                    <rect x="70" y="50" width="64" height="8" rx="4" class="art-bar dim" />
+                    <rect
+                      x="60"
+                      y="78"
+                      width="140"
+                      height="18"
+                      rx="9"
+                      class="art-highlight"
+                      stroke-dasharray="4 3"
+                    />
+                    <circle cx="76" cy="87" r="6" class="art-icon" />
+                    <path
+                      d="M76 84v6M73 87h6"
+                      class="art-arrow"
+                      fill="none"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                    <text x="88" y="91" class="art-caption strong">添加到主屏幕</text>
+                    <text x="60" y="108" class="art-caption">分享菜单 · 向上滑动找到</text>
+                  </svg>
 
-                <!-- iOS 确认添加 -->
-                <svg v-else-if="step.illustration === 'ios-confirm'" viewBox="0 0 260 118">
-                  <rect x="34" y="6" width="192" height="106" rx="16" class="art-phone" />
-                  <rect x="46" y="16" width="168" height="88" rx="12" class="art-sheet" />
-                  <rect
-                    x="164"
-                    y="22"
-                    width="50"
-                    height="20"
-                    rx="10"
-                    class="art-highlight"
-                    stroke-dasharray="4 3"
-                  />
-                  <text x="189" y="36" text-anchor="middle" class="art-caption strong">添加</text>
-                  <rect x="60" y="36" width="22" height="22" rx="6" class="art-icon" />
-                  <text x="92" y="50" class="art-caption">添加到主屏幕</text>
-                  <rect x="60" y="66" width="128" height="8" rx="4" class="art-bar" />
-                  <rect x="60" y="80" width="100" height="8" rx="4" class="art-bar dim" />
-                  <text x="60" y="108" class="art-caption">右上角「添加」</text>
-                </svg>
+                  <!-- iOS 确认添加 -->
+                  <svg v-else-if="step.illustration === 'ios-confirm'" viewBox="0 0 260 118">
+                    <rect x="34" y="6" width="192" height="106" rx="16" class="art-phone" />
+                    <rect x="46" y="16" width="168" height="88" rx="12" class="art-sheet" />
+                    <rect
+                      x="164"
+                      y="22"
+                      width="50"
+                      height="20"
+                      rx="10"
+                      class="art-highlight"
+                      stroke-dasharray="4 3"
+                    />
+                    <text x="189" y="36" text-anchor="middle" class="art-caption strong">添加</text>
+                    <rect x="60" y="36" width="22" height="22" rx="6" class="art-icon" />
+                    <text x="92" y="50" class="art-caption">添加到主屏幕</text>
+                    <rect x="60" y="66" width="128" height="8" rx="4" class="art-bar" />
+                    <rect x="60" y="80" width="100" height="8" rx="4" class="art-bar dim" />
+                    <text x="60" y="108" class="art-caption">右上角「添加」</text>
+                  </svg>
 
-                <!-- Android Chrome -->
-                <svg v-else-if="step.illustration === 'android-chrome'" viewBox="0 0 260 118">
-                  <rect x="30" y="6" width="200" height="106" rx="12" class="art-phone" />
-                  <rect x="40" y="16" width="180" height="18" rx="9" class="art-page" />
-                  <text x="52" y="28" class="art-caption">jdyun.fun</text>
-                  <rect x="168" y="16" width="30" height="18" rx="9" class="art-page" />
-                  <circle cx="180" cy="25" r="1.6" class="art-dot" />
-                  <circle cx="185" cy="25" r="1.6" class="art-dot" />
-                  <circle cx="190" cy="25" r="1.6" class="art-dot" />
-                  <rect x="40" y="40" width="180" height="52" rx="8" class="art-page" />
-                  <rect x="50" y="50" width="84" height="8" rx="4" class="art-bar" />
-                  <rect x="50" y="64" width="118" height="6" rx="3" class="art-bar dim" />
-                  <rect x="50" y="74" width="96" height="6" rx="3" class="art-bar dim" />
-                  <rect x="40" y="98" width="120" height="8" rx="4" class="art-toolbar" />
-                  <text x="176" y="106" class="art-caption">Chrome</text>
-                </svg>
+                  <!-- Android Chrome -->
+                  <svg v-else-if="step.illustration === 'android-chrome'" viewBox="0 0 260 118">
+                    <rect x="30" y="6" width="200" height="106" rx="12" class="art-phone" />
+                    <rect x="40" y="16" width="180" height="18" rx="9" class="art-page" />
+                    <text x="52" y="28" class="art-caption">jdyun.fun</text>
+                    <rect x="168" y="16" width="30" height="18" rx="9" class="art-page" />
+                    <circle cx="180" cy="25" r="1.6" class="art-dot" />
+                    <circle cx="185" cy="25" r="1.6" class="art-dot" />
+                    <circle cx="190" cy="25" r="1.6" class="art-dot" />
+                    <rect x="40" y="40" width="180" height="52" rx="8" class="art-page" />
+                    <rect x="50" y="50" width="84" height="8" rx="4" class="art-bar" />
+                    <rect x="50" y="64" width="118" height="6" rx="3" class="art-bar dim" />
+                    <rect x="50" y="74" width="96" height="6" rx="3" class="art-bar dim" />
+                    <rect x="40" y="98" width="120" height="8" rx="4" class="art-toolbar" />
+                    <text x="176" y="106" class="art-caption">Chrome</text>
+                  </svg>
 
-                <!-- Android 菜单 -->
-                <svg v-else-if="step.illustration === 'android-menu'" viewBox="0 0 260 118">
-                  <rect x="70" y="6" width="160" height="106" rx="14" class="art-phone" />
-                  <rect x="80" y="16" width="140" height="86" rx="10" class="art-sheet" />
-                  <rect x="90" y="24" width="120" height="16" rx="8" class="art-page" />
-                  <rect
-                    x="90"
-                    y="46"
-                    width="120"
-                    height="18"
-                    rx="9"
-                    class="art-highlight"
-                    stroke-dasharray="4 3"
-                  />
-                  <circle cx="102" cy="55" r="5" class="art-icon" />
-                  <text x="112" y="59" class="art-caption strong">安装应用</text>
-                  <rect x="90" y="70" width="120" height="14" rx="7" class="art-page" />
-                  <circle cx="102" cy="77" r="4" class="art-bar" />
-                  <text x="112" y="80" class="art-caption">添加到主屏幕</text>
-                  <text x="90" y="100" class="art-caption">右上角 ⋮ 菜单</text>
-                  <text x="20" y="30" class="art-caption strong">⋮</text>
-                  <path
-                    d="M36 34l14 28"
-                    class="art-arrow"
-                    fill="none"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-dasharray="3 2"
-                  />
-                </svg>
+                  <!-- Android 菜单 -->
+                  <svg v-else-if="step.illustration === 'android-menu'" viewBox="0 0 260 118">
+                    <rect x="70" y="6" width="160" height="106" rx="14" class="art-phone" />
+                    <rect x="80" y="16" width="140" height="86" rx="10" class="art-sheet" />
+                    <rect x="90" y="24" width="120" height="16" rx="8" class="art-page" />
+                    <rect
+                      x="90"
+                      y="46"
+                      width="120"
+                      height="18"
+                      rx="9"
+                      class="art-highlight"
+                      stroke-dasharray="4 3"
+                    />
+                    <circle cx="102" cy="55" r="5" class="art-icon" />
+                    <text x="112" y="59" class="art-caption strong">安装应用</text>
+                    <rect x="90" y="70" width="120" height="14" rx="7" class="art-page" />
+                    <circle cx="102" cy="77" r="4" class="art-bar" />
+                    <text x="112" y="80" class="art-caption">添加到主屏幕</text>
+                    <text x="90" y="100" class="art-caption">右上角 ⋮ 菜单</text>
+                    <text x="20" y="30" class="art-caption strong">⋮</text>
+                    <path
+                      d="M36 34l14 28"
+                      class="art-arrow"
+                      fill="none"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-dasharray="3 2"
+                    />
+                  </svg>
 
-                <!-- Android 安装应用 -->
-                <svg v-else-if="step.illustration === 'android-add'" viewBox="0 0 260 118">
-                  <rect x="30" y="6" width="200" height="106" rx="12" class="art-phone" />
-                  <rect x="40" y="16" width="180" height="86" rx="10" class="art-page" />
-                  <rect
-                    x="52"
-                    y="26"
-                    width="156"
-                    height="18"
-                    rx="9"
-                    class="art-highlight"
-                    stroke-dasharray="4 3"
-                  />
-                  <circle cx="66" cy="35" r="5" class="art-icon" />
-                  <text x="78" y="39" class="art-caption strong">安装应用</text>
-                  <rect x="62" y="52" width="120" height="8" rx="4" class="art-bar dim" />
-                  <rect x="52" y="68" width="156" height="16" rx="8" class="art-toolbar" />
-                  <circle cx="66" cy="76" r="4" class="art-bar" />
-                  <text x="78" y="80" class="art-caption">添加到主屏幕</text>
-                  <text x="52" y="98" class="art-caption">部分浏览器菜单名称不同</text>
-                </svg>
+                  <!-- Android 安装应用 -->
+                  <svg v-else-if="step.illustration === 'android-add'" viewBox="0 0 260 118">
+                    <rect x="30" y="6" width="200" height="106" rx="12" class="art-phone" />
+                    <rect x="40" y="16" width="180" height="86" rx="10" class="art-page" />
+                    <rect
+                      x="52"
+                      y="26"
+                      width="156"
+                      height="18"
+                      rx="9"
+                      class="art-highlight"
+                      stroke-dasharray="4 3"
+                    />
+                    <circle cx="66" cy="35" r="5" class="art-icon" />
+                    <text x="78" y="39" class="art-caption strong">安装应用</text>
+                    <rect x="62" y="52" width="120" height="8" rx="4" class="art-bar dim" />
+                    <rect x="52" y="68" width="156" height="16" rx="8" class="art-toolbar" />
+                    <circle cx="66" cy="76" r="4" class="art-bar" />
+                    <text x="78" y="80" class="art-caption">添加到主屏幕</text>
+                    <text x="52" y="98" class="art-caption">部分浏览器菜单名称不同</text>
+                  </svg>
 
-                <!-- Android 确认安装 -->
-                <svg v-else-if="step.illustration === 'android-confirm'" viewBox="0 0 260 118">
-                  <rect x="30" y="6" width="200" height="106" rx="12" class="art-phone" />
-                  <rect x="52" y="22" width="156" height="74" rx="12" class="art-sheet" />
-                  <rect x="64" y="34" width="26" height="26" rx="7" class="art-icon" />
-                  <text x="100" y="46" class="art-caption strong">Omni-Tune</text>
-                  <rect x="100" y="54" width="80" height="8" rx="4" class="art-bar dim" />
-                  <rect x="64" y="70" width="60" height="18" rx="9" class="art-toolbar" />
-                  <text x="94" y="82" text-anchor="middle" class="art-caption">取消</text>
-                  <rect
-                    x="132"
-                    y="70"
-                    width="64"
-                    height="18"
-                    rx="9"
-                    class="art-highlight"
-                    stroke-dasharray="4 3"
-                  />
-                  <text x="164" y="82" text-anchor="middle" class="art-caption strong">安装</text>
-                </svg>
+                  <!-- Android 确认安装 -->
+                  <svg v-else-if="step.illustration === 'android-confirm'" viewBox="0 0 260 118">
+                    <rect x="30" y="6" width="200" height="106" rx="12" class="art-phone" />
+                    <rect x="52" y="22" width="156" height="74" rx="12" class="art-sheet" />
+                    <rect x="64" y="34" width="26" height="26" rx="7" class="art-icon" />
+                    <text x="100" y="46" class="art-caption strong">Omni-Tune</text>
+                    <rect x="100" y="54" width="80" height="8" rx="4" class="art-bar dim" />
+                    <rect x="64" y="70" width="60" height="18" rx="9" class="art-toolbar" />
+                    <text x="94" y="82" text-anchor="middle" class="art-caption">取消</text>
+                    <rect
+                      x="132"
+                      y="70"
+                      width="64"
+                      height="18"
+                      rx="9"
+                      class="art-highlight"
+                      stroke-dasharray="4 3"
+                    />
+                    <text x="164" y="82" text-anchor="middle" class="art-caption strong">安装</text>
+                  </svg>
 
-                <!-- 完成 -->
-                <svg v-else viewBox="0 0 260 118">
-                  <rect x="30" y="6" width="200" height="106" rx="12" class="art-phone" />
-                  <rect x="52" y="22" width="66" height="58" rx="14" class="art-sheet" />
-                  <text x="86" y="42" text-anchor="middle" class="art-caption">12:00</text>
-                  <circle cx="86" cy="56" r="13" class="art-icon" />
-                  <text x="86" y="60" text-anchor="middle" class="art-letter">M</text>
-                  <rect x="70" y="73" width="32" height="5" rx="2.5" class="art-bar" />
-                  <text x="132" y="48" class="art-caption strong">Omni-Tune</text>
-                  <rect x="132" y="56" width="82" height="7" rx="3.5" class="art-bar dim" />
-                  <rect x="132" y="68" width="64" height="7" rx="3.5" class="art-bar dim" />
-                  <text x="132" y="88" class="art-caption">全屏窗口 · 无地址栏</text>
-                </svg>
+                  <!-- 完成 -->
+                  <svg v-else viewBox="0 0 260 118">
+                    <rect x="30" y="6" width="200" height="106" rx="12" class="art-phone" />
+                    <rect x="52" y="22" width="66" height="58" rx="14" class="art-sheet" />
+                    <text x="86" y="42" text-anchor="middle" class="art-caption">12:00</text>
+                    <circle cx="86" cy="56" r="13" class="art-icon" />
+                    <text x="86" y="60" text-anchor="middle" class="art-letter">M</text>
+                    <rect x="70" y="73" width="32" height="5" rx="2.5" class="art-bar" />
+                    <text x="132" y="48" class="art-caption strong">Omni-Tune</text>
+                    <rect x="132" y="56" width="82" height="7" rx="3.5" class="art-bar dim" />
+                    <rect x="132" y="68" width="64" height="7" rx="3.5" class="art-bar dim" />
+                    <text x="132" y="88" class="art-caption">全屏窗口 · 无地址栏</text>
+                  </svg>
+                </div>
               </div>
             </li>
           </ol>
@@ -267,12 +288,31 @@
           <button class="install-guide-done" type="button" @click="close">知道了</button>
         </div>
       </div>
+
+      <div
+        v-if="previewShot"
+        class="install-guide-preview"
+        role="dialog"
+        aria-modal="true"
+        aria-label="放大查看操作截图"
+        @click="closePreview"
+      >
+        <div class="install-guide-preview-inner" @click.stop>
+          <img :src="previewShot.src" :alt="previewShot.alt" />
+          <div class="install-guide-preview-bar">
+            <span class="install-guide-preview-caption">{{ previewShot.alt }}</span>
+            <button class="install-guide-preview-close" type="button" @click="closePreview">
+              关闭
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </Teleport>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Icon } from '@iconify/vue/offline'
 import { isIOSDevice, isMobileDevice } from '../config/api'
 import { PWA_ANDROID_STEPS, PWA_GUIDE_TIPS, PWA_IOS_STEPS } from '../utils/pwaInstallGuide'
@@ -313,7 +353,47 @@ const steps = computed(() =>
 
 const tips = PWA_GUIDE_TIPS
 
-const close = () => emit('close')
+const previewShot = ref(null)
+
+const openScreenshot = (step) => {
+  if (!step?.screenshot) return
+  previewShot.value = { src: step.screenshot, alt: step.screenshotAlt || step.title }
+}
+
+const closePreview = () => {
+  previewShot.value = null
+}
+
+const close = () => {
+  previewShot.value = null
+  emit('close')
+}
+
+const handleKeydown = (event) => {
+  if (event.key !== 'Escape') return
+  if (previewShot.value) {
+    closePreview()
+    return
+  }
+  close()
+}
+
+watch(
+  () => props.visible,
+  (value) => {
+    if (value) {
+      previewShot.value = null
+      if (typeof window !== 'undefined') window.addEventListener('keydown', handleKeydown)
+    } else if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', handleKeydown)
+    }
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') window.removeEventListener('keydown', handleKeydown)
+})
 </script>
 
 <style scoped>
@@ -494,10 +574,114 @@ const close = () => emit('close')
   padding: 6px;
 }
 
-.install-guide-art svg {
+.install-guide-art-svg svg {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.install-guide-shot-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.install-guide-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+}
+
+.install-guide-shot-btn:hover .install-guide-shot {
+  border-color: var(--primary);
+}
+
+.install-guide-shot-zoom {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.install-guide-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(2, 6, 23, 0.82);
+}
+
+.install-guide-preview-inner {
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border-default);
+  background: var(--panel-bg-strong);
+  padding: 10px;
+}
+
+.install-guide-preview-inner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+
+.install-guide-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.install-guide-preview-caption {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.install-guide-preview-close {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.install-guide-preview-close:hover {
+  background: var(--surface-hover);
 }
 
 .art-frame {
